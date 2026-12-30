@@ -182,6 +182,35 @@ fn fr154_map_a_key_that_reaches_a_clock_or_rational_through_an_alias_is_refused(
     );
 }
 
+/// Tracing: TC-2700
+/// ACs: FR-032-AC-13
+#[test]
+fn fr032_a_map_keyed_by_a_date_is_refused_directly_and_through_an_alias() {
+    let refused = vec![(
+        "agent-ix.semantic-ir.INVALID_MAP_KEY".to_owned(),
+        "/ir/types/13/keys".to_owned(),
+    )];
+    let mut native = base();
+    set(
+        &mut native,
+        "/types/13/keys",
+        Json::Str("ix://filament/native/Date".to_owned()),
+    );
+    assert_eq!(observed(native), refused);
+    let mut aliased = base();
+    set(
+        &mut aliased,
+        "/types/6/target",
+        Json::Str("ix://filament/native/Date".to_owned()),
+    );
+    set(
+        &mut aliased,
+        "/types/13/keys",
+        Json::Str("ix://acme/maps/Key".to_owned()),
+    );
+    assert_eq!(observed(aliased), refused);
+}
+
 /// Tracing: FSpec TC-234 (I35, I36)
 /// ACs: FR-154-AC-48
 #[test]

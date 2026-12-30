@@ -1,5 +1,5 @@
 {
-	"$comment": "Rows for the bounds Rust and TypeScript enforce on a date or timestamp; JSON Schema and the Python targets refuse such a bound at generation, so these rows cannot sit in the five-target fixture.",
+	"$comment": "Rows for the bounds Rust and TypeScript enforce on a date or timestamp; JSON Schema refuses such a bound at generation and the Python targets refuse one on a timestamp, so these rows cannot sit in the five-target fixture. The rows for the year 0000 of a Date sit here because the JSON Schema `date` format admits that year.",
 	"contractVersion": "2.0.0",
 	"diagnosticRegistries": [
 		"conformance/diagnostic-codes.json",
@@ -871,6 +871,47 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Dated",
+				"displayName": "Dated",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Dated/on",
+						"name": "on",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -1386,6 +1427,35 @@
 			},
 			"rule": "FR-144 instance wire",
 			"rationale": "The effective range of the member and its type is wide, so a JSON number is not its wire form.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "dated-first-day",
+			"type": "Dated",
+			"value": {
+				"on": "0001-01-01"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The first day of the instance domain is accepted.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "0001-01-01"
+			}
+		},
+		{
+			"id": "dated-year-zero",
+			"type": "Dated",
+			"value": {
+				"on": "0000-12-31"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The day before the first day of the instance domain is refused.",
 			"verdicts": {
 				"rust": "reject",
 				"typescript": "reject"

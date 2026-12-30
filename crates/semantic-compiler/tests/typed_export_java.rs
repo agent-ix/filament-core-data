@@ -154,7 +154,7 @@ fn round_trip(ir: &Value, rows: &[(String, String, String)]) -> Value {
 #[trace("TC-2666", "TC-2678", "FR-194-AC-3", "FR-194-AC-8")]
 #[test]
 fn every_accepted_verdict_row_round_trips() {
-    for text in [VERDICTS, SHARED_ROWS] {
+    for text in [VERDICTS, SHARED_ROWS, DAY_BOUND_ROWS] {
         let fixture: Value = serde_json::from_str(text).unwrap();
         let rows = accept_rows(&fixture);
         assert!(!rows.is_empty());

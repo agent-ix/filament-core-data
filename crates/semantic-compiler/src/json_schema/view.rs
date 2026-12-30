@@ -207,7 +207,8 @@ impl<'a> View<'a> {
     #[implements("FR-100-AC-37", "FR-100-AC-38", "FR-100-AC-45")]
     fn restated_chain(&self, reference: &str, own: &[Json]) -> Option<Object> {
         let scalar = [
-            "string", "float32", "float64", "boolean", "uuid", "bytes", "datetime", "duration",
+            "string", "float32", "float64", "boolean", "uuid", "bytes", "date", "datetime",
+            "duration",
         ]
         .into_iter()
         .find(|name| self.scalar(reference, Some(name)) == Some(*name))?;
@@ -220,7 +221,7 @@ impl<'a> View<'a> {
         Some(schema)
     }
 
-    /// The native string, number, boolean, uuid, bytes, timestamp or duration
+    /// The native string, number, boolean, uuid, bytes, date, timestamp or duration
     /// type an alias of another alias resolves to: the schema of such a chain
     /// is written inline with the constraints of every alias along it, as one
     /// over a declared scalar is,
@@ -232,7 +233,8 @@ impl<'a> View<'a> {
             .get(text(node, "target"))
             .filter(|target| self.is_alias(target))?;
         [
-            "string", "float32", "float64", "boolean", "uuid", "bytes", "datetime", "duration",
+            "string", "float32", "float64", "boolean", "uuid", "bytes", "date", "datetime",
+            "duration",
         ]
         .into_iter()
         .find(|name| self.scalar(text(node, "identity"), Some(name)) == Some(*name))

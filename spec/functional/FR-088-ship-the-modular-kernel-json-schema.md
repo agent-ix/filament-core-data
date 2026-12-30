@@ -37,14 +37,15 @@ every document with its path, tied to the package version through the absolute
 `$id` base, and guaranteed to resolve entirely offline. The index producer
 only reads schema documents. It never regenerates, reorders, reformats, copies,
 or edits them; the official emitter owns versioned generation under FR-033. The
-candidate package version is 0.4.6; the already published 0.4.5 package remains
-a separate, immutable compatibility set. No schema package is published here.
+candidate package version is 0.4.7; the already published 0.4.5 and 0.4.6
+packages each remain a separate, immutable compatibility set. No schema package is published here.
 
 ## Inputs
 
 - Every committed document of `packages/semantic-core/generated/json-schema/`, produced by the pinned official `@typespec/json-schema` emitter under [FR-033](./FR-033-emit-semantic-core-json-schema.md) and byte-gated by `make semantic-core-check`
 - `packages/semantic-core/package.json`, whose `version` the `base` encodes
-- The exact 37-document `@agent-ix/semantic-core@0.4.5` published package at integrity `sha512-7HGKAOjx2RovGIPvI25i7j133m9Jn0AhMHTR/TwLfiSzMxLLJbQBZ/URDhmdLXfemPM1h/tgJKidsJWYuSaD6w==`, retained as the immutable legacy compatibility set
+- The exact 37-document `@agent-ix/semantic-core@0.4.5` published package at integrity `sha512-7HGKAOjx2RovGIPvI25i7j133m9Jn0AhMHTR/TwLfiSzMxLLJbQBZ/URDhmdLXfemPM1h/tgJKidsJWYuSaD6w==`, retained as an immutable legacy compatibility set
+- The exact 38-document `@agent-ix/semantic-core@0.4.6` published package at integrity `sha512-CimBme9SkvRRJyjGyg4RuYglTTZPAsu/4ezoxr2qmtFEb/ZOsSL5/dkBHkhFwmD0Pbu1JjoSpzQkBxH808GQ2g==`, retained the same way
 - The kernel bundle declaration of FR-081, which names this bundle as the kernel's structural source
 - A versioned [FR-022 profile](./FR-022-define-mappings-profiles-and-transformations.md) for the indexed declaration schemas, carried by a new candidate that seeks credit for this target under [FR-171](./FR-171-qualify-the-supported-compiler-generation.md)
 
@@ -60,7 +61,7 @@ a separate, immutable compatibility set. No schema package is published here.
 ### What this requirement does not touch
 
 - The index producer SHALL read the committed schemas as its inputs, without invoking an emitter or changing their bytes. The [FR-033](./FR-033-emit-semantic-core-json-schema.md) producer owns emission and formatting. The archived candidate check uses that producer's read-only comparison with scratch output.
-- The published `@agent-ix/semantic-core@0.4.5` package SHALL remain an immutable 37-document compatibility set, with its original document bytes and versioned identities. No 0.4.6 document may be exposed under a 0.4.5 identity.
+- The published `@agent-ix/semantic-core@0.4.5` package SHALL remain an immutable 37-document compatibility set and the published 0.4.6 package an immutable 38-document one, each with its original document bytes and versioned identities. No document of one version may be exposed under an identity of another.
 - The index SHALL NOT copy the documents into a second location. Each row names the one committed path, so the repository holds one copy of every schema document and a gate over it, rather than two copies and the drift between them. A vendored duplicate under `packages/semantic-kernel/` would be a second bundle with its own `$id`s and its own decay.
 - The index SHALL live at `packages/semantic-kernel/json-schema/index.json` and never inside `packages/semantic-core/generated/json-schema/`, which `generate.mjs` deletes outright when regenerating and whose `--check` form reports every `*.json` the emitter did not produce as stale. An index placed there would red the byte gate it exists to depend on.
 - If a document's bytes and the index disagree, then `--check` SHALL fail rather than rewrite the index, so the committed documents are the authority and the index is the derived artefact.
@@ -76,7 +77,7 @@ a separate, immutable compatibility set. No schema package is published here.
 ### The identity base and the package version
 
 - The index SHALL record `base` as `https://schemas.agent-ix.org/semantic-core/<version>/`. The checker SHALL read the package name `@agent-ix/semantic-core` and version from `packages/semantic-core/package.json`.
-- The candidate package version, `@jsonSchema(...)` base, generated document IDs and references, and index base SHALL all be 0.4.6. The candidate is local and unpublished; selecting this version does not approve its first public release.
+- The candidate package version, `@jsonSchema(...)` base, generated document IDs and references, and index base SHALL all be 0.4.7. The candidate is local and unpublished; selecting this version does not approve its first public release.
 - The `base` is the `@jsonSchema(...)` argument of `packages/semantic-core/main.tsp`, which `packageBase()` in `packages/semantic-core/scripts/generate.mjs` reads and nothing else, so the version is written in one place. The `@agent-ix/semantic-core` package version is bumped alongside it by hand.
 - Every document's `$id` SHALL equal the base concatenated with that document's file name; a document whose `$id` does not SHALL fail the check naming the document, because a document identified outside the versioned base is not part of this package version's bundle.
 - A version bump of `@agent-ix/semantic-core` regenerates the projection, which moves every `$id` and every row together. This is the property that makes a consumer's pinned `$id` mean a pinned bundle.
@@ -116,7 +117,7 @@ a separate, immutable compatibility set. No schema package is published here.
 
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
-| FR-088-CON-1 | The official emitter under ADR-0005 and FR-033 SHALL produce the candidate 0.4.6 documents. The exact published 0.4.5 package is a read-only 37-document legacy input with its original bytes and IDs; this requirement has no authority to edit or republish it. | Integrity | Analysis |
+| FR-088-CON-1 | The official emitter under ADR-0005 and FR-033 SHALL produce the candidate 0.4.7 documents. The exact published 0.4.5 and 0.4.6 packages are read-only legacy inputs of 37 and 38 documents with their original bytes and IDs; this requirement has no authority to edit or republish them. | Integrity | Analysis |
 | FR-088-CON-2 | The maintainer SHALL NOT resolve an index-versus-documents disagreement by regenerating the documents to match the index; the documents are regenerated only by `make semantic-core-generate` and only for a reason FR-033 owns. | Integrity | Test |
 | FR-088-CON-3 | The maintainer SHALL NOT satisfy the offline-resolution criterion by permitting a fetch, a cache, a proxy, or a bundled copy of a remote schema; a reference that does not resolve inside the bundle is a finding. | Security | Test |
 | FR-088-CON-5 | This requirement SHALL NOT introduce a second `$id` normalization step; the pinned issue #31 normalization inside `generate.mjs` remains the only one, and FR-033-CON-2 governs its removal. | Compatibility | Static |
@@ -136,14 +137,14 @@ a separate, immutable compatibility set. No schema package is published here.
 | FR-088-AC-9 | A document carrying a `$ref` to `https://example.invalid/x.json`, to `../outside.json`, or to `/etc/passwd` fails the check naming the document and the JSON pointer. | Test |
 | FR-088-AC-10 | Resolving every reference in the bundle from disk succeeds with the runtime's socket constructor instrumented and asserting zero connections, and with no network available. | Integration |
 | FR-088-AC-11 | Every document declares `https://json-schema.org/draft/2020-12/schema`. The declaration-profile report records the dialect read from the documents. | Test |
-| FR-088-AC-12 | The candidate package manifest, TypeSpec namespace, generated documents and index all use version 0.4.6, and `make semantic-core-check` passes. The published 0.4.5 package remains a separate 37-document set with its original bytes and IDs; no candidate document is assigned a 0.4.5 ID. | Test |
+| FR-088-AC-12 | The candidate package manifest, TypeSpec namespace, generated documents and index all use version 0.4.7, and `make semantic-core-check` passes. The published 0.4.5 and 0.4.6 packages remain separate sets of 37 and 38 documents with their original bytes and IDs; no candidate document is assigned an ID of either. | Test |
 | FR-088-AC-13 | The index is byte-identical to what the repository's pinned formatter would write for it, so `make lint` and `make semantic-kernel-check` agree. | Static |
 | FR-088-AC-14 | Regenerating the index from unchanged inputs reproduces the committed file byte-for-byte, and the check fails naming the first differing member on a mutated index. | Snapshot |
 | FR-088-AC-15 | The index carries `published: false` and retains `agent-ix/quoin#290` as historical, and carries no clock reading, no host path, no user name, and no host-observed tool version. | Test |
 | FR-088-AC-16 | No schema document is duplicated: `packages/semantic-kernel/json-schema/` contains `index.json` and no `*.schema.json` or emitter-produced document. | Static |
 | FR-088-AC-17 | No path under `packages/semantic-kernel/` appears in the packed file list of any distribution this repository builds, and every file under `.github/` is byte-identical to `origin/main`. | Test |
 | FR-088-AC-18 | The conforming companion admits from the fixed path within the byte and parse limits. A missing companion, oversized input, or schema-valid companion with the wrong identity, version, profile-level value or scoped option holds and names the affected input. An oversized input fails before parsing. | Test |
-| FR-088-AC-19 | The archived producer byte comparison and offline validator account for all 38 indexed candidate schemas under version 0.4.6, and the retained legacy fixture accounts for all 37 published 0.4.5 documents with their original bytes and IDs. The report carries the candidate facts and the archived index retains its bytes and path semantics. Removing a declared field or reopening an object with its index entry and schema identity intact fails the producer comparison. A missing, extra or duplicate document, a cross-version resolution, or an unresolved reference fails the inventory or offline check. | Test |
+| FR-088-AC-19 | The archived producer byte comparison and offline validator account for all 38 indexed candidate schemas under version 0.4.7, and the retained legacy fixtures account for all 37 published 0.4.5 documents and all 38 published 0.4.6 documents with their original bytes and IDs. The report carries the candidate facts and the archived index retains its bytes and path semantics. Removing a declared field or reopening an object with its index entry and schema identity intact fails the producer comparison. A missing, extra or duplicate document, a cross-version resolution, or an unresolved reference fails the inventory or offline check. | Test |
 | FR-088-AC-20 | Adding one undeclared member to a valid instance at the root or selected adjacent-union envelope yields the expected diagnostic locus. A nested value at the declared `DefaultDecl.value` property is accepted structurally, while adding an undeclared sibling is refused. These observations are distinct from the DecimalPolicy matrix pair. | Test |
 
 ## Dependencies

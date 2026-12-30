@@ -727,6 +727,88 @@ fn main() {
                 };
                 say("built", built);
             }
+            "days" => {
+                let long = "X".repeat(80);
+                let root = |name: &str, document: &str| show(validate(py, name, name, document), py);
+                for (label, value) in [
+                    ("day", r#""2024-05-06""#),
+                    ("seconds", "86400"),
+                    ("seconds-text", r#""86400""#),
+                    ("with-time", r#""2024-05-06T00:00:00""#),
+                ] {
+                    say(&format!("alias-of-union-{label}"), root("DueAlias", &format!(r#"{{"kind": "day", "value": {value}}}"#)));
+                    say(&format!("alias-of-map-{label}"), root("ClosuresAlias", &format!(r#"{{"k": {value}}}"#)));
+                    say(&format!("long-map-{label}"), root(&format!("Closures{long}"), &format!(r#"{{"k": {value}}}"#)));
+                    say(&format!("long-day-{label}"), root(&format!("Someday{long}"), value));
+                    say(&format!("long-union-{label}"), root(&format!("Due{long}"), &format!(r#"{{"kind": "day", "value": {value}}}"#)));
+                    say(&format!("untagged-{label}"), root("Mixed", value));
+                }
+                say("untagged-other", root("Mixed", r#""123e4567-e89b-42d3-a456-426614174000""#));
+                let datetime = py.import("datetime").unwrap();
+                let day = |year: i32| datetime.getattr("date").unwrap().call1((year, 5, 6)).unwrap();
+                let instant = |hour: i32| datetime.getattr("datetime").unwrap().call1((2024, 5, 6, hour)).unwrap();
+                let bounded = |value: Bound<'_, PyAny>| {
+                    let dict = PyDict::new(py);
+                    dict.set_item("opens", value).unwrap();
+                    show(package.getattr("Season").unwrap().call((), Some(&dict)), py)
+                };
+                say("constructor-within", bounded(day(2024)));
+                say("constructor-below", bounded(day(2023)));
+                say("constructor-above", bounded(day(2025)));
+                say("constructor-midnight", bounded(instant(0)));
+                say("constructor-with-time", bounded(instant(5)));
+                say("constructor-bytes", bounded(pyo3::types::PyBytes::new(py, b"86400").into_any()));
+                let decimal = py.import("decimal").unwrap().getattr("Decimal").unwrap().call1((86400,)).unwrap();
+                say("constructor-decimal", bounded(decimal));
+                let scope = PyDict::new(py);
+                for name in ["types", "collections"] {
+                    scope.set_item(name, py.import(name).unwrap()).unwrap();
+                }
+                let adapter = py.import("pydantic").unwrap().getattr("TypeAdapter").unwrap();
+                let depth = PyDict::new(py);
+                depth.set_item("_parent_depth", 0).unwrap();
+                let given = |class: &str, expression: &str| {
+                    let value = py.import("builtins").unwrap().call_method1("eval", (expression, &scope)).unwrap();
+                    let class = py.import(format!("generated_models.{class}")).unwrap().getattr(class).unwrap();
+                    show(adapter.call((class,), Some(&depth)).unwrap().call_method1("validate_python", (value,)), py)
+                };
+                for (label, day) in [("day", "'2024-05-06'"), ("seconds", "86400"), ("seconds-text", "'86400'"), ("early", "'2023-05-06'")] {
+                    for (shape, items) in [
+                        ("list", "[@]"),
+                        ("tuple", "(@,)"),
+                        ("set", "{@}"),
+                        ("frozenset", "frozenset({@})"),
+                        ("deque", "collections.deque([@])"),
+                        ("keys", "{@: 1}.keys()"),
+                        ("values", "{1: @}.values()"),
+                        ("generator", "(one for one in [@])"),
+                        ("iterator", "iter([@])"),
+                    ] {
+                        let items = items.replace('@', day);
+                        for member in ["days", "terms"] {
+                            say(&format!("{member}-{shape}-{label}"), given("Season", &format!("{{'opens': '2024-05-06', '{member}': {items}}}")));
+                        }
+                        say(&format!("root-{shape}-{label}"), given("Terms", &items));
+                    }
+                    for (shape, open, close) in [("proxy", "types.MappingProxyType(", ")"), ("userdict", "collections.UserDict(", ")")] {
+                        say(&format!("record-{shape}-{label}"), given("Season", &format!("{open}{{'opens': {day}}}{close}")));
+                        say(&format!("case-{shape}-{label}"), given("Due", &format!("{open}{{'kind': 'day', 'value': {day}}}{close}")));
+                        say(&format!("table-{shape}-{label}"), given("Season", &format!("{{'opens': '2024-05-06', 'table': {open}{{'k': {day}}}{close}}}")));
+                    }
+                    for class in ["Loop", "LoopAlias"] {
+                        say(&format!("{class}-{label}"), given(class, &format!("{{'kind': 'day', 'value': {day}}}")));
+                        say(&format!("{class}-nested-{label}"), given(class, &format!("{{'kind': 'node', 'value': {{'loop': {{'kind': 'day', 'value': {day}}}}}}}")));
+                    }
+                    say(&format!("chain-{label}"), given("Chain", &format!("{{'kind': 'node', 'value': {{'chain': {{'kind': 'day', 'value': {day}}}}}}}")));
+                    say(&format!("knot-{label}"), given("Knot", day));
+                    say(&format!("knot-nested-{label}"), given("Knot", &format!("{{'knot': {day}}}")));
+                    say(&format!("node-{label}"), given("Node", &format!("{{'on': {day}}}")));
+                    say(&format!("untagged-alias-{label}"), given("MixedAlias", day));
+                    say(&format!("untagged-alias-alias-{label}"), given("MixedAliasAlias", day));
+                }
+                say("coil", given("Coil", "{'kind': 'day', 'value': {'on': '2024-05-06'}}"));
+                say("alias-alias-module", if package.hasattr("DueAliasAlias").unwrap() { "ok" } else { "missing" }.to_owned());
+            }
             "unique-constructor" => {
                 let class = py.import("generated_models.Collected").unwrap().getattr("Collected").unwrap();
                 let built = |keywords: &[(&str, Vec<&str>)]| {
@@ -2921,7 +3003,7 @@ const DEFAULTED: &str = r#"{"amount":"1.50","count":42,"debt":"-1.50","minus":"-
 
 /// Members declared on the defaulted record beside the fixture's own: a boolean,
 /// a string, a member typed by an alias, and the formatted natives.
-const EXTRA_DEFAULTS: [(&str, &str, &str); 7] = [
+const EXTRA_DEFAULTS: [(&str, &str, &str); 8] = [
     ("flag", "ix://filament/native/Boolean", "true"),
     ("word", "ix://filament/native/String", "\"w\""),
     ("code", "ix://agent-ix/verdicts/Code", "\"abc\""),
@@ -2930,6 +3012,7 @@ const EXTRA_DEFAULTS: [(&str, &str, &str); 7] = [
         "ix://filament/native/Timestamp",
         "\"2020-01-01T00:00:00Z\"",
     ),
+    ("day", "ix://filament/native/Date", "\"2024-02-29\""),
     (
         "uid",
         "ix://filament/native/UUID",
@@ -3249,6 +3332,7 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
 /// the member, is refused at generation by every target with one diagnostic at
 /// the default, and a default at the edge of what is admitted is accepted.
 #[trace("TC-2131", "FR-100-AC-27")]
+#[trace("TC-2699", "FR-032-AC-11")]
 #[test]
 fn a_default_that_breaks_its_member_is_refused_by_every_target() {
     let code = "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE";
@@ -3258,6 +3342,15 @@ fn a_default_that_breaks_its_member_is_refused_by_every_target() {
         ("ix://agent-ix/verdicts/Small", json!("99"), true, ""),
         ("ix://agent-ix/verdicts/Small", json!("50"), false, ""),
         ("ix://filament/native/Timestamp", json!("garbage"), true, ""),
+        ("ix://filament/native/Date", json!("2025-02-29"), true, ""),
+        ("ix://filament/native/Date", json!("0000-01-01"), true, ""),
+        (
+            "ix://filament/native/Date",
+            json!("2024-02-29T00:00:00Z"),
+            true,
+            "",
+        ),
+        ("ix://filament/native/Date", json!("2024-02-29"), false, ""),
         ("ix://filament/native/UUID", json!("zzz"), true, ""),
         ("ix://filament/native/Duration", json!("1 hour"), true, ""),
         ("ix://filament/native/Boolean", json!("yes"), true, ""),
@@ -3451,26 +3544,35 @@ fn constraint_entry(ir: &mut Value, owner: &str, subject: &str, keyword: &str, o
 }
 
 /// A bound on a duration is refused by every target with one diagnostic; a
-/// bound on a date or a timestamp, which Rust and TypeScript enforce, is a
-/// declared loss in JSON Schema and so in both Python targets.
+/// bound on a timestamp, which Rust and TypeScript enforce, is a declared loss
+/// in JSON Schema and so in both Python targets; a bound on a date, which the
+/// Python targets enforce too, is a declared loss in JSON Schema alone.
 #[trace("TC-2160", "FR-100-AC-28", "FR-100-AC-31")]
 #[test]
 fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
-    for (scalar, bound, refused_everywhere) in [
-        ("duration", "PT1H", true),
-        ("datetime", "2020-01-01T00:00:00Z", false),
-        ("date", "2020-01-01", false),
+    const INSTANT: &str = "ix://agent-ix/verdicts/Instant";
+    for (scalar, subject, bound, refused_everywhere) in [
+        ("duration", INSTANT, "PT1H", true),
+        ("datetime", INSTANT, "2020-01-01T00:00:00Z", false),
+        ("date", INSTANT, "2020-01-01", false),
+        (
+            "datetime",
+            "ix://filament/native/Timestamp",
+            "2020-01-01T00:00:00Z",
+            false,
+        ),
+        ("date", "ix://filament/native/Date", "2020-01-01", false),
     ] {
         let mut ir = verdict_fixture();
         let mut base = type_mut(&mut ir, "Ident").clone();
-        base["identity"] = json!("ix://agent-ix/verdicts/Instant");
+        base["identity"] = json!(INSTANT);
         base["displayName"] = json!("Instant");
         base["scalar"] = json!(scalar);
         ir["types"].as_array_mut().unwrap().push(base);
         let mut lapse = type_mut(&mut ir, "Small").clone();
         lapse["identity"] = json!("ix://agent-ix/verdicts/Lapse");
         lapse["displayName"] = json!("Lapse");
-        lapse["target"] = json!("ix://agent-ix/verdicts/Instant");
+        lapse["target"] = json!(subject);
         lapse["constraints"] = json!([]);
         ir["types"].as_array_mut().unwrap().push(lapse);
         constraint_entry(&mut ir, "Lapse", "Lapse", "min", json!({"value": bound}));
@@ -3479,18 +3581,20 @@ fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
             let found = blocking(&ir, target);
             let expected = if refused_everywhere {
                 Some("agent-ix.rust-backend.UNORDERED_SUBJECT")
-            } else if matches!(target, "rust" | "typescript") {
+            } else if matches!(target, "rust" | "typescript")
+                || (scalar == "date" && target != "json-schema")
+            {
                 None
             } else {
                 Some("agent-ix.compiler.UNDECLARED_LOSS")
             };
             match expected {
                 Some(code) => {
-                    assert_eq!(found.len(), 1, "{target} {scalar}: {found:#?}");
-                    assert_eq!(found[0].0, code, "{target} {scalar}");
+                    assert_eq!(found.len(), 1, "{target} {subject}: {found:#?}");
+                    assert_eq!(found[0].0, code, "{target} {subject}");
                     sites.push(found[0].1.split(':').next().unwrap().to_owned());
                 }
-                None => assert!(found.is_empty(), "{target} {scalar}: {found:#?}"),
+                None => assert!(found.is_empty(), "{target} {subject}: {found:#?}"),
             }
         }
         if refused_everywhere {
@@ -3609,6 +3713,307 @@ fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python
         assert_eq!(answer(&got, "built"), "refused", "{target}");
         assert_eq!(answer(&got, "aliased"), "refused", "{target}");
         assert_eq!(answer(&got, "aliased_distinct"), "accepted", "{target}");
+    }
+}
+
+/// A bound that names no day is refused by every target that checks a day,
+/// with one code, on a type and on a member.
+#[trace("TC-2688", "FR-032-AC-12")]
+#[test]
+fn a_bound_that_names_no_day_is_refused_by_every_target_that_checks_one() {
+    for (operand, code) in [
+        ("2024-02-29", None),
+        ("2024-02-30", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        ("0000-01-01", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        (
+            "2024-01-01T00:00:00Z",
+            Some("agent-ix.semantic-ir.INVALID_OPERAND"),
+        ),
+        ("2024-2-1", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+    ] {
+        assert_day_operand("min", json!({ "value": operand }), code);
+    }
+}
+
+/// A date that lists its values refuses a listed text that names no day, in
+/// every target that refuses such a bound; JSON Schema writes the list as it
+/// stands.
+#[trace("TC-2698", "FR-032-AC-14")]
+#[test]
+fn a_listed_value_that_names_no_day_is_refused_by_every_target_that_checks_one() {
+    for (listed, code) in [
+        ("2024-02-29", None),
+        ("2024-02-30", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        ("0000-01-01", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        ("2024-2-1", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+    ] {
+        let ir = assert_day_operand(
+            "enumValues",
+            json!({ "values": ["2024-05-06", listed] }),
+            code,
+        );
+        assert_eq!(blocking(&ir, "json-schema"), [], "{listed}");
+    }
+}
+
+/// Asserts the diagnostics for a constraint on an alias of a native `Date`, on
+/// a declared `date` scalar and on a member, and returns the document of the
+/// last.
+fn assert_day_operand(keyword: &str, operands: Value, code: Option<&str>) -> Value {
+    let mut documents = Vec::new();
+    for (owner, name) in [("Someday", "Fair"), ("Calendar", "Fortnight")] {
+        let mut ir = verdict_fixture();
+        let mut node = type_mut(&mut ir, owner).clone();
+        node["identity"] = json!(format!("ix://agent-ix/verdicts/{name}"));
+        node["displayName"] = json!(name);
+        ir["types"].as_array_mut().unwrap().push(node);
+        constraint_entry(&mut ir, name, name, keyword, operands.clone());
+        documents.push(ir);
+    }
+    let mut ir = verdict_fixture();
+    let field = &mut type_mut(&mut ir, "Dated")["fields"][0];
+    field["constraints"] = json!([{
+        "identity": "ix://agent-ix/verdicts/constraint/Dated/on/probe",
+        "keyword": keyword,
+        "operands": operands,
+        "appliesTo": field["identity"].clone(),
+        "diagnosticCode": "agent-ix.verdicts.PROBE",
+        "origin": field["origin"].clone()
+    }]);
+    documents.push(ir.clone());
+    for (site, ir) in documents.iter().enumerate() {
+        for target in [
+            "rust",
+            "typescript",
+            "c99",
+            "python-pydantic-v2",
+            "python-dataclass",
+        ] {
+            let mut found = blocking(ir, target);
+            // The fixture states no capacities, which C99 asks for once the
+            // operands are valid.
+            found.retain(|(code, _)| target != "c99" || code.ends_with("INVALID_OPERAND"));
+            let codes: Vec<_> = found.iter().map(|(code, _)| code.as_str()).collect();
+            assert_eq!(
+                codes,
+                code.into_iter().collect::<Vec<_>>(),
+                "{target} {site} {operands}: {found:#?}"
+            );
+        }
+    }
+    ir
+}
+
+/// The Python profiles hold a day to its wire form where a union case, a map or
+/// a type of its own is reached through an alias, has a class header the
+/// producer wraps, is a branch of an untagged union or takes part in a cycle of
+/// references, and hold a constructor to the bounds of a member. They hold it
+/// in every mapping and collection a model reads, and refuse one that yields
+/// its days only once.
+#[trace("TC-2699", "FR-032-AC-11", "FR-156-AC-51")]
+#[trace("TC-2688", "FR-032-AC-12", "FR-156-AC-52")]
+#[trace("TC-2697", "FR-156-AC-53")]
+#[test]
+fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
+    let mut ir = verdict_fixture();
+    let long = "X".repeat(80);
+    let copy = |ir: &mut Value, from: &str, name: &str| {
+        let text = type_mut(ir, from).to_string().replace(
+            &format!("ix://agent-ix/verdicts/{from}\""),
+            &format!("ix://agent-ix/verdicts/{name}\""),
+        );
+        let mut node: Value = serde_json::from_str(&text).unwrap();
+        node["displayName"] = json!(name);
+        let variants = node.get_mut("variants").and_then(Value::as_array_mut);
+        for (at, variant) in variants.into_iter().flatten().enumerate() {
+            variant["identity"] = json!(format!("ix://agent-ix/verdicts/{name}/case{at}"));
+        }
+        ir["types"].as_array_mut().unwrap().push(node);
+    };
+    for name in ["Closures", "Someday", "Due"] {
+        copy(&mut ir, name, &format!("{name}{long}"));
+    }
+    for (name, target) in [
+        ("DueAlias", "Due"),
+        ("DueAliasAlias", "DueAlias"),
+        ("ClosuresAlias", "Closures"),
+        ("MixedAlias", "Mixed"),
+        ("MixedAliasAlias", "MixedAlias"),
+        ("LoopAlias", "Loop"),
+    ] {
+        copy(&mut ir, "Someday", name);
+        type_mut(&mut ir, name)["target"] = json!(format!("ix://agent-ix/verdicts/{target}"));
+    }
+    copy(&mut ir, "Due", "Mixed");
+    let mixed = type_mut(&mut ir, "Mixed");
+    mixed["representation"] = json!("untagged");
+    mixed["variants"][1]["payloadType"] = json!("ix://filament/native/UUID");
+    let bounded: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/semantic/v1/day-bound-verdicts.json"
+    ))
+    .unwrap();
+    for name in ["Term", "Terms", "Fiscal", "Season"] {
+        let node = bounded["ir"]["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["displayName"] == name)
+            .unwrap();
+        ir["types"].as_array_mut().unwrap().push(node.clone());
+    }
+    let member = |ir: &mut Value, owner: &str, name: &str, reference: &str| {
+        let mut field = type_mut(ir, "Season")["fields"][1].clone();
+        field["identity"] = json!(format!("ix://agent-ix/verdicts/{owner}/{name}"));
+        field["name"] = json!(name);
+        field["typeRef"] = json!(reference);
+        field["constraints"] = json!([]);
+        field
+    };
+    let verdicts = |name: &str| format!("ix://agent-ix/verdicts/{name}");
+    for (name, reference) in [("terms", "Terms"), ("table", "Closures")] {
+        let field = member(&mut ir, "Season", name, &verdicts(reference));
+        type_mut(&mut ir, "Season")["fields"]
+            .as_array_mut()
+            .unwrap()
+            .push(field);
+    }
+    // The producer moves these types, which refer to each other, to one module.
+    // `Coil` names a case `day` too, whose payload is no day.
+    copy(&mut ir, "Season", "Node");
+    let mut on = member(&mut ir, "Node", "on", "ix://filament/native/Date");
+    on["constraints"] = type_mut(&mut ir, "Season")["fields"][0]["constraints"].clone();
+    for entry in on["constraints"].as_array_mut().unwrap() {
+        let keyword = entry["keyword"].as_str().unwrap().to_owned();
+        entry["identity"] = json!(verdicts(&format!("constraint/Node/on/{keyword}")));
+        entry["appliesTo"] = json!(verdicts("Node/on"));
+    }
+    let mut fields = vec![on];
+    for (name, reference) in [("coil", "Coil"), ("loop", "Loop"), ("knot", "Knot")] {
+        fields.push(member(&mut ir, "Node", name, &verdicts(reference)));
+    }
+    type_mut(&mut ir, "Node")["fields"] = json!(fields);
+    for name in ["Coil", "Loop", "Knot"] {
+        copy(&mut ir, "Due", name);
+        let node = type_mut(&mut ir, name);
+        node["variants"][1]["name"] = json!("node");
+        node["variants"][1]["payloadType"] = json!(verdicts("Node"));
+    }
+    type_mut(&mut ir, "Coil")["variants"][0]["payloadType"] = json!(verdicts("Node"));
+    type_mut(&mut ir, "Knot")["representation"] = json!("untagged");
+    // A second cycle, which the producer moves to a module of its own.
+    copy(&mut ir, "Season", "Bead");
+    let chain = member(&mut ir, "Bead", "chain", &verdicts("Chain"));
+    type_mut(&mut ir, "Bead")["fields"] = json!([chain]);
+    copy(&mut ir, "Loop", "Chain");
+    type_mut(&mut ir, "Chain")["variants"][1]["payloadType"] = json!(verdicts("Bead"));
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&ir, target, "days", scratch.path());
+        for site in [
+            "alias-of-union",
+            "alias-of-map",
+            "long-map",
+            "long-day",
+            "long-union",
+            "untagged",
+        ] {
+            assert_eq!(answer(&got, &format!("{site}-day")), "ok", "{target}");
+            for refused in ["seconds", "seconds-text", "with-time"] {
+                let case = format!("{site}-{refused}");
+                assert_ne!(answer(&got, &case), "ok", "{target} {case}");
+            }
+        }
+        assert_eq!(answer(&got, "untagged-other"), "ok", "{target}");
+        for (case, expected) in [
+            ("constructor-within", "ok"),
+            ("constructor-below", "bound_violated"),
+            ("constructor-above", "bound_violated"),
+            ("constructor-midnight", "ok"),
+            ("constructor-with-time", "date_from_datetime_inexact"),
+            ("constructor-bytes", "wire_malformed"),
+            ("constructor-decimal", "wire_malformed"),
+        ] {
+            assert_eq!(answer(&got, case), expected, "{target} {case}");
+        }
+        for shape in [
+            "list",
+            "tuple",
+            "set",
+            "frozenset",
+            "deque",
+            "keys",
+            "values",
+            "generator",
+            "iterator",
+        ] {
+            let once = matches!(shape, "generator" | "iterator");
+            for site in ["days", "terms", "root"] {
+                for (day, expected) in [
+                    ("day", "ok"),
+                    ("seconds", "wire_malformed"),
+                    ("seconds-text", "wire_malformed"),
+                    ("early", "bound_violated"),
+                ] {
+                    let case = format!("{site}-{shape}-{day}");
+                    let expected = if once { "wire_malformed" } else { expected };
+                    assert_eq!(answer(&got, &case), expected, "{target} {case}");
+                }
+            }
+        }
+        // The dataclass profile reads a record from no mapping but a `dict`.
+        let record = if target == "python-dataclass" {
+            "dataclass_type"
+        } else {
+            "ok"
+        };
+        for shape in ["proxy", "userdict"] {
+            for (site, day, expected) in [
+                ("record", "day", record),
+                ("record", "seconds", "wire_malformed"),
+                ("record", "seconds-text", "wire_malformed"),
+                ("record", "early", "bound_violated"),
+                ("case", "day", record),
+                ("case", "seconds", "wire_malformed"),
+                ("case", "seconds-text", "wire_malformed"),
+                ("table", "day", "ok"),
+                ("table", "seconds", "wire_malformed"),
+                ("table", "seconds-text", "wire_malformed"),
+            ] {
+                let case = format!("{site}-{shape}-{day}");
+                assert_eq!(answer(&got, &case), expected, "{target} {case}");
+            }
+        }
+        for site in [
+            "Loop",
+            "Loop-nested",
+            "LoopAlias",
+            "LoopAlias-nested",
+            "chain",
+            "knot",
+            "knot-nested",
+            "node",
+        ] {
+            assert_eq!(
+                answer(&got, &format!("{site}-day")),
+                "ok",
+                "{target} {site}"
+            );
+            for refused in ["seconds", "seconds-text"] {
+                let case = format!("{site}-{refused}");
+                assert_ne!(answer(&got, &case), "ok", "{target} {case}");
+            }
+        }
+        assert_eq!(answer(&got, "node-seconds"), "wire_malformed", "{target}");
+        assert_eq!(answer(&got, "node-early"), "bound_violated", "{target}");
+        assert_eq!(answer(&got, "coil"), "ok", "{target}");
+        // The producer writes these aliases as classes with no branch at all.
+        for site in ["untagged-alias", "untagged-alias-alias"] {
+            for refused in ["seconds", "seconds-text"] {
+                let case = format!("{site}-{refused}");
+                assert_ne!(answer(&got, &case), "ok", "{target} {case}");
+            }
+        }
+        assert_eq!(answer(&got, "alias-alias-module"), "ok", "{target}");
     }
 }
 
@@ -4430,7 +4835,7 @@ fn a_map_whose_key_type_carries_a_constraint_is_refused_alike_by_every_target() 
 /// beside the values and not the values, which the profile's own enumeration
 /// check refuses with its own error, and an enumeration with only the implied
 /// safe-integer range gets none.
-#[trace("TC-2258", "FR-156-AC-46")]
+#[trace("TC-2258", "FR-156-AC-51")]
 #[test]
 fn an_enumeration_root_validator_holds_only_the_restrictions_beside_the_values() {
     let ir = verdict_fixture();
@@ -4674,7 +5079,7 @@ fn assert_snapshot_answers(answers: &[String]) {
     }
 }
 
-#[trace("TC-2394", "FR-156-AC-47")]
+#[trace("TC-2394", "FR-156-AC-52")]
 #[test]
 fn state_field_snapshot_admission_in_every_target() {
     let scratch = tempfile::tempdir().unwrap();
@@ -5114,19 +5519,19 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "rust",
             "Rust",
             Some("OrderLifecycle::check_transition"),
-            "59170fc60a7867d4508c58eaa70eabce96bca067d6b72fcb91878664d037fbc8",
+            "c4b1357f062d7a189d00ea5ea7c3e3f23843f6900a079320ec39f98dbe77882d",
         ),
         (
             "typescript",
             "TypeScript",
             Some("checkOrderLifecycleTransition"),
-            "4a5cfb3449e054a6834ec63818ad910ef1c97cde2a66d8734977d3560a556889",
+            "5c4aecf42dc93fdd6b9e44ace2874b47613d66f9a0f3b628290896a514d75da3",
         ),
         (
             "json-schema",
             "JSON Schema",
             None,
-            "e471a41eefb33b34015a8f5ff8395e3b1eb47edda43631a4ac67be5f114a3955",
+            "003290d7f6706a4fa37882684585e13faea56732cc7555c3d393cb720ea4766d",
         ),
         (
             "python-pydantic-v2",

@@ -503,6 +503,9 @@ multiplicity `[1, 1]` raises `INVALID_OPTION_PRESENCE`. A missing or malformed
 generation backend renders an option, and the seam refuses it with
 `UNSUPPORTED_CONSTRUCT_SHAPE`.
 
+A native `Date` resolves to the semantic scalar `date`: a calendar day of the
+years 0001 to 9999 written `YYYY-MM-DD`, with no time, offset or zone (FR-032).
+
 A map type (FSpec FR-154 "Map types") is a type definition of the core `kind`
 `map` that declares `keys`, a type identity, `values`, a type identity, and
 `bound`, an object `{lower, upper}` of non-negative integers whose `upper` is
@@ -517,7 +520,7 @@ or it is a `SCHEMA_VIOLATION`, as is a `bound` that is not an object of a
 `Bytes`, `Duration` and `JsonObject`, a unit, a scalar type definition of
 scalar `integer` or `string`, an enumeration, a union none of whose cases
 carries a payload, and an alias whose `target` chain reaches one of those; a
-clock, `Rational`, `Decimal`, a record, tuple, option, sequence, map or
+clock, `Rational`, `Decimal`, `Date`, a record, tuple, option, sequence, map or
 reference type, a union with a payload and a type that is no value type are
 not. A `bound` whose `lower` is above its `upper`, or above `0` with no
 `upper`, raises `INVALID_MAP_BOUND`. No generation backend renders a map key
@@ -541,9 +544,10 @@ checkout path. The owner and every name-path segment start with a lowercase
 ASCII letter or digit and contain only lowercase ASCII letters, digits, `.`,
 `_`, or `-`; the name path has one or more nonempty segments. The existing
 `owner/name` form remains valid. Imports name compatible versions and required
-exports or capabilities. Exports refer to stable semantic identities; profiles
-select public exports, targets, mappings, options, and compatibility posture
-without mutating definitions.
+exports or capabilities.
+Exports refer to stable semantic identities; profiles select public exports,
+targets, mappings, options, and compatibility posture without mutating
+definitions.
 
 Resolution binds the complete dependency graph to exact versions, source
 identities, and dependencies. Package cycles are rejected with every locus.

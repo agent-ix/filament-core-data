@@ -13,7 +13,7 @@ use ix_trace_rs::trace;
 
 const BASE: &str = include_str!("../../../conformance/bases/core-2-0.json");
 
-const CASES: [&str; 46] = [
+const CASES: [&str; 47] = [
     include_str!("../../../conformance/cases/constraint/CONS-062.json"),
     include_str!("../../../conformance/cases/constraint/CONS-063.json"),
     include_str!("../../../conformance/cases/constraint/CONS-064.json"),
@@ -35,6 +35,7 @@ const CASES: [&str; 46] = [
     include_str!("../../../conformance/cases/sequence-map/SEQMAP-021.json"),
     include_str!("../../../conformance/cases/sequence-map/SEQMAP-022.json"),
     include_str!("../../../conformance/cases/sequence-map/SEQMAP-023.json"),
+    include_str!("../../../conformance/cases/sequence-map/SEQMAP-024.json"),
     include_str!("../../../conformance/cases/union/UNION-014.json"),
     include_str!("../../../conformance/cases/union/UNION-015.json"),
     include_str!("../../../conformance/cases/field-default/DEF-011.json"),

@@ -28,6 +28,7 @@ pub(super) fn native(reference: &str) -> Option<&'static str> {
         "Float64" => "float64",
         "String" => "string",
         "Timestamp" => "datetime",
+        "Date" => "date",
         "Duration" => "duration",
         "Bytes" => "bytes",
         "JsonObject" => "any",
@@ -158,7 +159,7 @@ fn float_constraint(schema: &mut Object, keyword: &str, value: f64) {
     );
 }
 
-pub(super) fn is_bound(keyword: &str) -> bool {
+pub(crate) fn is_bound(keyword: &str) -> bool {
     matches!(keyword, "min" | "max" | "exclusiveMin" | "exclusiveMax")
 }
 

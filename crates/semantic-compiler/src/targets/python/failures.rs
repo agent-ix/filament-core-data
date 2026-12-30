@@ -43,6 +43,7 @@ const NATIVES: &[(&str, &str, Option<&str>)] = &[
         "datetime",
         Some("from datetime import datetime"),
     ),
+    ("Date", "date", Some("from datetime import date")),
     (
         "Duration",
         "timedelta",

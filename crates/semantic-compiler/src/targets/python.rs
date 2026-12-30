@@ -44,7 +44,7 @@ pub(super) fn render(
     mut format: impl FnMut(&str, &str) -> String,
     include_contracts: bool,
 ) -> Result<Generation, String> {
-    let projected = json_schema::project(ir);
+    let projected = json_schema::project_beside_day_bounds(ir);
     if projected.diagnostics.iter().any(|finding| finding.blocking) {
         findings.extend(projected.diagnostics);
         return Ok(result(target, State::Unsupported, Vec::new(), findings));

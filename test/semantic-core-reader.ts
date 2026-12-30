@@ -20,6 +20,7 @@ export const KERNEL_SCALARS = [
 	"Float64",
 	"String",
 	"Timestamp",
+	"Date",
 	"Duration",
 	"Bytes",
 	"JsonObject",

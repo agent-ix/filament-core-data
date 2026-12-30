@@ -1,13 +1,13 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.6/FieldDecl.json",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.7/FieldDecl.json",
 	"type": "object",
 	"properties": {
 		"name": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/Identifier.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/Identifier.json"
 		},
 		"type": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/TypeRef.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/TypeRef.json"
 		},
 		"identity": {
 			"type": "boolean"
@@ -16,7 +16,7 @@
 			"type": "boolean"
 		},
 		"default": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/DefaultDecl.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/DefaultDecl.json"
 		},
 		"doc": {
 			"type": "string"
@@ -24,7 +24,7 @@
 		"constraints": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/ConstraintDecl.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/ConstraintDecl.json"
 			}
 		}
 	},

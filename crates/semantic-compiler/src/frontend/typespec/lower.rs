@@ -552,15 +552,7 @@ impl Lowerer<'_> {
         if let Some(identity) = self.plan.types.get(&target.id) {
             return Some(identity.clone());
         }
-        if let Some((scalar, kernel)) = standard_scalar(target) {
-            if scalar == "date" {
-                self.refuse(
-                    span,
-                    "agent-ix.compiler.UNSUPPORTED_SCALAR_BASE",
-                    "date has no native kernel scalar",
-                );
-                return None;
-            }
+        if let Some((_, kernel)) = standard_scalar(target) {
             return Some(format!("ix://filament/native/{kernel}"));
         }
         if target.kind == "Intrinsic" && target.name.as_deref() == Some("unknown") {

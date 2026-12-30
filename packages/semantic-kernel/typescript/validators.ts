@@ -4161,6 +4161,7 @@ function checkKernelScalar(
 	const variants: readonly string[] = [
 		"Boolean",
 		"Bytes",
+		"Date",
 		"Decimal",
 		"Duration",
 		"Float32",

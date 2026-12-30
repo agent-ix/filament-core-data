@@ -13,7 +13,7 @@ using TypeSpec.JsonSchema;
  * are enforced by the semantic-core reader (FR-031, "Grammar rules the reader
  * enforces").
  */
-@jsonSchema("https://schemas.agent-ix.org/semantic-core/0.4.6/")
+@jsonSchema("https://schemas.agent-ix.org/semantic-core/0.4.7/")
 namespace AgentIx.Semantic.Core;
 
 // ---------------------------------------------------------------------------
@@ -54,6 +54,7 @@ enum KernelScalar {
   Float64,
   String,
   Timestamp,
+  Date,
   Duration,
   Bytes,
   JsonObject,

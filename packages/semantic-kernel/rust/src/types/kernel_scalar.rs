@@ -42,6 +42,10 @@ pub enum KernelScalar {
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/KernelScalar/variant/Timestamp.
     Timestamp,
+    /// Date
+    ///
+    /// Semantic identity: ix://agent-ix/semantic-core/KernelScalar/variant/Date.
+    Date,
     /// Duration
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/KernelScalar/variant/Duration.

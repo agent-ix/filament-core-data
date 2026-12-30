@@ -80,7 +80,7 @@ rule SHALL have a negative fixture:
 - A `TypeRef` whose `target` is `KernelScalar.Decimal` SHALL carry `decimal`.
 - A `TypeRef` whose `target` is not `KernelScalar.Decimal` SHALL NOT carry `decimal`.
 - A `DecimalPolicy.scale` SHALL be at most its `precision`.
-- `TypeRef.unit` SHALL appear only when `target` is a `KernelScalar` other than `Boolean`, `Bytes`, `JsonObject`, `String`, `UUID`.
+- `TypeRef.unit` SHALL appear only when `target` is a `KernelScalar` other than `Boolean`, `Bytes`, `Date`, `JsonObject`, `String`, `UUID`.
 - `OperationDecl.returns` SHALL NOT carry `unit`.
 - Within one declaration set, `FieldDecl` and `OperationDecl` SHALL be unique by `name`, `params` by `name`, the `0.4.5` `RelationDecl` by (`verb`, `target`), `EnumValue` by `value`, and `ClauseRef` by `clauseId`, where a `clauseId` shared between `pre` and `post` names one clause.
 - `FieldDecl.identity: true` SHALL appear only on a field whose multiplicity is `1..1` and whose target is not `JsonObject`.

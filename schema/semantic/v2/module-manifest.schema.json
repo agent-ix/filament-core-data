@@ -196,7 +196,10 @@
 				},
 				"imports": {
 					"type": "object",
-					"propertyNames": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"},
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+					},
 					"additionalProperties": {
 						"type": "string",
 						"pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
@@ -205,7 +208,10 @@
 				},
 				"import_types": {
 					"type": "object",
-					"propertyNames": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"},
+					"propertyNames": {
+						"type": "string",
+						"pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+					},
 					"additionalProperties": {
 						"type": "array",
 						"items": {

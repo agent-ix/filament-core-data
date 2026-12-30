@@ -53,6 +53,35 @@ pub(super) fn model_name(source: &str, class: &str) -> Option<String> {
         .find(|candidate| declared.contains(&candidate.as_str()))
 }
 
+/// The module the producer moves the types of a reference cycle to, and the
+/// name it declares the model of `class` under there, when `source` is the
+/// module of the type's own document, which then only re-exports the model. The
+/// first cycle of a package is in `_internal.py`, the next in `_internal_1.py`.
+pub(super) fn moved(source: &str, class: &str) -> Option<(String, String)> {
+    let renamed = format!("{class}Model");
+    source
+        .match_indices("\nfrom ._internal")
+        .find_map(|(at, _)| {
+            let (stem, rest) = source[at + "\nfrom .".len()..].split_once(" import ")?;
+            let number = stem.strip_prefix("_internal")?;
+            let digits = number.strip_prefix('_').unwrap_or(number);
+            if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            let names = match rest.strip_prefix('(') {
+                Some(wrapped) => wrapped.split(')').next()?,
+                None => rest.lines().next()?,
+            };
+            names.split(',').find_map(|item| {
+                let mut words = item.split_whitespace();
+                let declared = words.next()?;
+                let bound = words.nth(1).unwrap_or(declared);
+                (bound == class || bound == renamed)
+                    .then(|| (format!("{stem}.py"), declared.to_owned()))
+            })
+        })
+}
+
 /// The names a module binds at its top level: what it declares and what it
 /// imports.
 pub(super) fn bound_names(source: &str) -> Vec<String> {

@@ -59,6 +59,7 @@ pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) ->
     let subjects = crate::enforcement::Subjects::new(ir);
     let mut refusals = subjects.refused().to_vec();
     refusals.extend(crate::default_check::refused(ir, &subjects));
+    refusals.extend(crate::enforcement::nameless_days(ir));
     if !refusals.is_empty() {
         let refused = refusals
             .into_iter()

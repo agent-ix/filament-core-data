@@ -58,7 +58,7 @@ const ajv = new Ajv2020({ strict: false });
 for (const file of readdirSync(dir)) {
   ajv.addSchema(JSON.parse(readFileSync(`${dir}/${file}`, "utf8")));
 }
-const validate = ajv.getSchema("https://schemas.agent-ix.org/semantic-core/0.4.6/FieldDecl.json");
+const validate = ajv.getSchema("https://schemas.agent-ix.org/semantic-core/0.4.7/FieldDecl.json");
 
 const field = {
   name: "amount",
@@ -74,7 +74,7 @@ console.log(validate(field)); // true
 console.log(validate({ name: "1bad", type: field.type })); // false, at /name
 ```
 
-Replace `0.4.6` in the `$id` with the installed package version.
+Replace `0.4.7` in the `$id` with the installed package version.
 
 ## Reference
 
@@ -93,7 +93,7 @@ Replace `0.4.6` in the `$id` with the installed package version.
 
 | Group | Members |
 | --- | --- |
-| Kernel scalars | `UUID`, `Boolean`, `Integer`, `Decimal`, `Float32`, `Float64`, `String`, `Timestamp`, `Duration`, `Bytes`, `JsonObject` |
+| Kernel scalars | `UUID`, `Boolean`, `Integer`, `Decimal`, `Float32`, `Float64`, `String`, `Timestamp`, `Date`, `Duration`, `Bytes`, `JsonObject` |
 | Edge categories | `structural`, `behavioral`, `dataflow`, `dependency`, `realization`, `governance`, `traceability` |
 | Constraint keywords | `min`, `max`, `exclusiveMin`, `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `notEnumValues`, `nonEmpty`, `unique`, `format` |
 | Default kinds | `semantic`, `representation`, `migration` |
@@ -117,7 +117,7 @@ To prepare a release archive locally, give the same staging command used by the
 release workflow an explicit version and output directory.
 
 ```sh
-cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- 0.4.6 /tmp/semantic-core-release
+cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- 0.4.7 /tmp/semantic-core-release
 ```
 
 The command generates the versioned TypeSpec and JSON Schema in scratch space.

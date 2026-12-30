@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.6/KernelScalar.json",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.7/KernelScalar.json",
 	"type": "string",
 	"enum": [
 		"UUID",
@@ -11,6 +11,7 @@
 		"Float64",
 		"String",
 		"Timestamp",
+		"Date",
 		"Duration",
 		"Bytes",
 		"JsonObject"

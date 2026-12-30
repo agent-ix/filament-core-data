@@ -1,0 +1,28 @@
+{
+	"name": "@agent-ix/semantic-core",
+	"version": "0.4.6",
+	"description": "Semantic-core L3 declaration grammar and kernel scalar library (TypeSpec source, AgentIx.Semantic.Core).",
+	"license": "AGPL-3.0-or-later",
+	"tspMain": "main.tsp",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/agent-ix/filament-core-data.git",
+		"directory": "packages/semantic-core"
+	},
+	"exports": {
+		".": {
+			"typespec": "./main.tsp"
+		}
+	},
+	"files": [
+		"main.tsp",
+		"generated/",
+		"inventory.json",
+		"kernel-scalars.json",
+		"lowering.json"
+	],
+	"peerDependencies": {
+		"@typespec/compiler": "1.19.0",
+		"@typespec/json-schema": "1.19.0"
+	}
+}

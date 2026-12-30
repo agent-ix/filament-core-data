@@ -425,7 +425,7 @@ static bool form_holds(const agx_type *type, const char *text, size_t length) {
   size_t digits;
   switch (type->form) {
     case AGX_TEXT_INTEGER: return canonical_integer(text, length);
-    case AGX_TEXT_DATE: return date_instant(text, length, &when);
+    case AGX_TEXT_DATE: return date_instant(text, length, &when) && number_of(text, 4) > 0;
     case AGX_TEXT_DATE_TIME: return date_time_instant(text, length, &when);
     case AGX_TEXT_DECIMAL:
       if (!decimal_parts(text, length, &parts) || (parts.negative && decimal_zero(&parts)))

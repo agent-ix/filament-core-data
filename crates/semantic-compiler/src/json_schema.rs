@@ -5,12 +5,12 @@ mod keywords;
 mod tests;
 mod view;
 
-pub(crate) use keywords::unspellable_class;
+pub(crate) use keywords::{is_bound, unspellable_class};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use crate::enforcement::Generated;
+use crate::enforcement::{nameless_days, Generated};
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::{write_string, Json};
 use agent_ix_semantic_ir::number::ecma_number_to_string;
@@ -59,17 +59,37 @@ pub struct JsonSchemaProjection {
     "FR-100-AC-10"
 )]
 pub fn project(ir: &Json) -> JsonSchemaProjection {
-    projection(ir, false)
+    projection(ir, Reader::Schema)
+}
+
+/// The same bundle for a target that adds its own check of a bound on a day,
+/// which the schema leaves out: only a bound or a listed value that names no day
+/// is reported.
+#[implements("FR-032-AC-12", "FR-032-AC-14")]
+pub(crate) fn project_beside_day_bounds(ir: &Json) -> JsonSchemaProjection {
+    projection(ir, Reader::DayBounds)
 }
 
 /// The same bundle for a target whose types enforce no constraint: a bound the
 /// schema cannot state is reported without blocking, as it changes no type.
 #[implements("FR-194-AC-8")]
 pub fn project_shapes(ir: &Json) -> JsonSchemaProjection {
-    projection(ir, true)
+    projection(ir, Reader::Shapes)
 }
 
-fn projection(ir: &Json, shapes_only: bool) -> JsonSchemaProjection {
+/// Who reads the bundle, which decides what a bound it cannot state means.
+#[derive(Clone, Copy, PartialEq)]
+enum Reader {
+    /// The bundle is the whole contract: such a bound is a loss.
+    Schema,
+    /// The reader checks a bound on a day itself.
+    DayBounds,
+    /// The reader takes the shapes alone and enforces no constraint.
+    Shapes,
+}
+
+fn projection(ir: &Json, reader: Reader) -> JsonSchemaProjection {
+    let shapes_only = reader == Reader::Shapes;
     let view = View::new(ir);
     let mut diagnostics = view.inherited_collisions();
     diagnostics.extend(view.refused().iter().cloned());
@@ -85,7 +105,10 @@ fn projection(ir: &Json, shapes_only: bool) -> JsonSchemaProjection {
                 ),
             ));
         } else {
-            diagnostics = decimal_losses(&view, ir);
+            diagnostics = decimal_losses(&view, ir, reader);
+            if reader == Reader::DayBounds {
+                diagnostics.extend(nameless_days(ir));
+            }
             diagnostics.extend(repeated_losses(&view, ir));
             diagnostics.extend(restated_losses(&view, ir));
             if shapes_only {
@@ -242,7 +265,7 @@ fn holds_by_value(view: &View<'_>, ir: &Json, identity: &str, seen: &mut BTreeSe
     }
 }
 
-fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
+fn decimal_losses(view: &View<'_>, ir: &Json, reader: Reader) -> Vec<Located> {
     // JSON Schema compares the wire text of two items, and Rust and TypeScript
     // compare their values (FR-144), so uniqueness over an item that holds a
     // decimal or a float32 is a loss.
@@ -268,6 +291,7 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
             .filter(|scalar| UNORDERED.contains(scalar))
         {
             decimal_bounds(
+                reader,
                 scalar,
                 definition,
                 &view.constraints_of(definition),
@@ -290,6 +314,7 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
                 continue;
             };
             decimal_bounds(
+                reader,
                 scalar,
                 field,
                 &list(field, "constraints").iter().collect::<Vec<_>>(),
@@ -363,10 +388,19 @@ fn restated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
     diagnostics
 }
 
-fn decimal_bounds(scalar: &str, node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
+fn decimal_bounds(
+    reader: Reader,
+    scalar: &str,
+    node: &Json,
+    entries: &[&Json],
+    diagnostics: &mut Vec<Located>,
+) {
     for entry in entries {
         let keyword = text(entry, "keyword");
-        if keywords::is_bound(keyword) {
+        if !is_bound(keyword) {
+            continue;
+        }
+        if reader != Reader::DayBounds || scalar != "date" {
             diagnostics.push(decimal_refusal(scalar, node, keyword));
         }
     }

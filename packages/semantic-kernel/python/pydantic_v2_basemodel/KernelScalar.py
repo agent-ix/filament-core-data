@@ -15,6 +15,7 @@ class KernelScalar(StrEnum):
     Float64 = 'Float64'
     String = 'String'
     Timestamp = 'Timestamp'
+    Date = 'Date'
     Duration = 'Duration'
     Bytes = 'Bytes'
     JsonObject = 'JsonObject'

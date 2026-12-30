@@ -3176,6 +3176,250 @@
 				]
 			},
 			{
+				"identity": "ix://agent-ix/verdicts/Festival",
+				"displayName": "Festival",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Festival/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["2024-12-25", "2024-12-26"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Festival",
+						"diagnosticCode": "agent-ix.verdicts.FESTIVAL",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Holiday",
+				"displayName": "Holiday",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Festival"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Dated",
+				"displayName": "Dated",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Dated/on",
+						"name": "on",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Dated/date",
+						"name": "date",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 6,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Dated/days",
+						"name": "days",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 7,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Dated/holiday",
+						"name": "holiday",
+						"typeRef": "ix://agent-ix/verdicts/Holiday",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 8,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Due",
+				"displayName": "Due",
+				"kind": "union",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 10,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"variants": [
+					{
+						"identity": "ix://agent-ix/verdicts/variant/due-day",
+						"name": "day",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 11,
+								"startColumn": 1
+							}
+						},
+						"payloadType": "ix://filament/native/Date"
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/variant/due-open",
+						"name": "open",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/dated.tsp",
+								"startLine": 12,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Someday",
+				"displayName": "Someday",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 14,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Closures",
+				"displayName": "Closures",
+				"kind": "map",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/dated.tsp",
+						"startLine": 15,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"keys": "ix://filament/native/String",
+				"values": "ix://filament/native/Date",
+				"bound": {
+					"lower": 0
+				}
+			},
+			{
 				"identity": "ix://agent-ix/verdicts/Serial",
 				"displayName": "Serial",
 				"kind": "alias",
@@ -19678,6 +19922,967 @@
 				"java": "not-decided",
 				"csharp": "reject",
 				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-valid",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A calendar day is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "2024-05-06"
+			}
+		},
+		{
+			"id": "dated-every-member",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06",
+				"date": "2024-05-07",
+				"days": ["2024-05-08", "2024-05-09"],
+				"holiday": "2024-12-25"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "An optional, a repeated and an aliased Date accept the wire form.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "2024-05-06",
+				"date": "2024-05-07",
+				"days": ["2024-05-08", "2024-05-09"],
+				"holiday": "2024-12-25"
+			}
+		},
+		{
+			"id": "dated-leap-day",
+			"type": "Dated",
+			"value": {
+				"on": "2024-02-29"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A leap year has a 29 February.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "2024-02-29"
+			}
+		},
+		{
+			"id": "dated-leap-century",
+			"type": "Dated",
+			"value": {
+				"on": "2000-02-29"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A century divisible by 400 is a leap year.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "2000-02-29"
+			}
+		},
+		{
+			"id": "dated-first-day",
+			"type": "Dated",
+			"value": {
+				"on": "0001-01-01"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The first day of the instance domain is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "0001-01-01"
+			}
+		},
+		{
+			"id": "dated-last-day",
+			"type": "Dated",
+			"value": {
+				"on": "9999-12-31"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The last day of the instance domain is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"on": "9999-12-31"
+			}
+		},
+		{
+			"id": "dated-not-leap",
+			"type": "Dated",
+			"value": {
+				"on": "2025-02-29"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A year that is no leap year has no 29 February.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-century-not-leap",
+			"type": "Dated",
+			"value": {
+				"on": "1900-02-29"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A century not divisible by 400 is no leap year.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-day-31-of-april",
+			"type": "Dated",
+			"value": {
+				"on": "2024-04-31"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "April has 30 days.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-month-13",
+			"type": "Dated",
+			"value": {
+				"on": "2024-13-01"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "Month 13 does not exist.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-month-zero",
+			"type": "Dated",
+			"value": {
+				"on": "2024-00-10"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "Month zero does not exist.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-day-zero",
+			"type": "Dated",
+			"value": {
+				"on": "2024-01-00"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "Day zero does not exist.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-with-time",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06T00:00:00Z"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A date-time is not a Date.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-with-midnight",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06T00:00:00"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A time part is refused, midnight included.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-with-offset",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06+02:00"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "An offset is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-with-z",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06Z"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A zone designator is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-short-year",
+			"type": "Dated",
+			"value": {
+				"on": "24-05-06"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A year has four digits.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-long-year",
+			"type": "Dated",
+			"value": {
+				"on": "12024-05-06"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A year has four digits.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-unpadded",
+			"type": "Dated",
+			"value": {
+				"on": "2024-5-6"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A month and a day have two digits.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-basic-format",
+			"type": "Dated",
+			"value": {
+				"on": "20240506"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The hyphens are part of the wire form.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-slashes",
+			"type": "Dated",
+			"value": {
+				"on": "2024/05/06"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A slash is no separator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-trailing-newline",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06\n"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A trailing newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-empty",
+			"type": "Dated",
+			"value": {
+				"on": ""
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The empty string is no day.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-number",
+			"type": "Dated",
+			"value": {
+				"on": 20240506
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-day-of-seconds",
+			"type": "Dated",
+			"value": {
+				"on": 86400
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day, not even a whole number of days in seconds.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-optional-refused",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06",
+				"date": "2024-02-30"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "An optional Date that is present names a day that exists.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-element-refused",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06",
+				"days": ["2024-05-08", "2024-02-30"]
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "Every element of a repeated Date names a day that exists.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-alias-refused",
+			"type": "Dated",
+			"value": {
+				"on": "2024-05-06",
+				"holiday": "2024-12-24"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "An alias of an alias of Date keeps the constraints of its chain.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "due-day-valid",
+			"type": "Due",
+			"value": {
+				"kind": "day",
+				"value": "2024-05-06"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A calendar day is accepted as the payload of a union case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"kind": "day",
+				"value": "2024-05-06"
+			}
+		},
+		{
+			"id": "due-day-seconds",
+			"type": "Due",
+			"value": {
+				"kind": "day",
+				"value": 86400
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day as the payload of a union case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "due-day-seconds-text",
+			"type": "Due",
+			"value": {
+				"kind": "day",
+				"value": "86400"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The text of a number is no day as the payload of a union case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "due-day-with-time",
+			"type": "Due",
+			"value": {
+				"kind": "day",
+				"value": "2024-05-06T00:00:00"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A date-time is not a Date as the payload of a union case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "due-day-impossible",
+			"type": "Due",
+			"value": {
+				"kind": "day",
+				"value": "2024-02-30"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A day that does not exist is refused as the payload of a union case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "someday-valid",
+			"type": "Someday",
+			"value": "2024-05-06",
+			"rule": "FR-032 Date wire form",
+			"rationale": "A calendar day is accepted as an alias of Date read as a document.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": "2024-05-06"
+		},
+		{
+			"id": "someday-seconds",
+			"type": "Someday",
+			"value": 86400,
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day as an alias of Date read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "someday-seconds-text",
+			"type": "Someday",
+			"value": "86400",
+			"rule": "FR-032 Date wire form",
+			"rationale": "The text of a number is no day as an alias of Date read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "someday-with-time",
+			"type": "Someday",
+			"value": "2024-05-06T00:00:00",
+			"rule": "FR-032 Date wire form",
+			"rationale": "A date-time is not a Date as an alias of Date read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "someday-impossible",
+			"type": "Someday",
+			"value": "2024-02-30",
+			"rule": "FR-032 Date wire form",
+			"rationale": "A day that does not exist is refused as an alias of Date read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "calendar-valid",
+			"type": "Calendar",
+			"value": "2024-05-06",
+			"rule": "FR-032 Date wire form",
+			"rationale": "A calendar day is accepted as a declared date scalar read as a document.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": "2024-05-06"
+		},
+		{
+			"id": "calendar-seconds",
+			"type": "Calendar",
+			"value": 86400,
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day as a declared date scalar read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "calendar-seconds-text",
+			"type": "Calendar",
+			"value": "86400",
+			"rule": "FR-032 Date wire form",
+			"rationale": "The text of a number is no day as a declared date scalar read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "calendar-with-time",
+			"type": "Calendar",
+			"value": "2024-05-06T00:00:00",
+			"rule": "FR-032 Date wire form",
+			"rationale": "A date-time is not a Date as a declared date scalar read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "calendar-impossible",
+			"type": "Calendar",
+			"value": "2024-02-30",
+			"rule": "FR-032 Date wire form",
+			"rationale": "A day that does not exist is refused as a declared date scalar read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "closures-valid",
+			"type": "Closures",
+			"value": {
+				"newyear": "2024-01-01",
+				"holiday": "2024-05-06"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A calendar day is accepted as the value of a map read as a document.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"newyear": "2024-01-01",
+				"holiday": "2024-05-06"
+			}
+		},
+		{
+			"id": "closures-seconds",
+			"type": "Closures",
+			"value": {
+				"newyear": "2024-01-01",
+				"holiday": 86400
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day as the value of a map read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "closures-seconds-text",
+			"type": "Closures",
+			"value": {
+				"newyear": "2024-01-01",
+				"holiday": "86400"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The text of a number is no day as the value of a map read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "closures-with-time",
+			"type": "Closures",
+			"value": {
+				"newyear": "2024-01-01",
+				"holiday": "2024-05-06T00:00:00"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A date-time is not a Date as the value of a map read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "closures-impossible",
+			"type": "Closures",
+			"value": {
+				"newyear": "2024-01-01",
+				"holiday": "2024-02-30"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A day that does not exist is refused as the value of a map read as a document.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "due-open",
+			"type": "Due",
+			"value": {
+				"kind": "open"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A case with no payload is accepted beside a case that holds a day.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"csharp": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"kind": "open"
 			}
 		},
 		{

@@ -92,6 +92,19 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
   so the pydantic and dataclass targets SHALL hold the member's own object in a
   validator over the text a document wrote, as they hold a repeated item and a
   malformed date.
+- The pydantic and dataclass targets SHALL hold every value of a native `Date`
+  or a declared `date` scalar to the wire form and the bounds of its type, with a
+  validator on the record member, the union case, the named type, the named
+  sequence or the named map that holds it.
+- That validator SHALL read every mapping and every collection the producer's
+  model reads there.
+- That validator SHALL refuse an iterable that is no collection in the place of
+  a sequence of days.
+- The Python targets SHALL add the checks of a type to the model the producer
+  declares for it, which is in a module the package keeps for a cycle of
+  references (`_internal`, then `_internal_1`), and not in the module of the
+  type's own document, when the type takes part in a cycle that
+  spans several documents.
 
 ## Acceptance Criteria
 
@@ -121,7 +134,7 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-22 | The `agent-ix.instance.` namespace is disjoint from the namespace of every other conformance registry. | Test (TC-2005) |
 | FR-156-AC-23 | The Rust error's keyword, the TypeScript error's `code` and the Python validation error's `type` are each the registered code of an admission refusal. | Test (TC-2000) |
 | FR-156-AC-24 | For a document that declares no subsets, no transitions and no frame, each target generates the output of the committed goldens. | Test (TC-2006) |
-| FR-156-AC-25 | For a document that declares no subsets, no transitions, no frame, no optional member that is not nullable, and no member of a safe integer, float, boolean, UUID, date or date-time subject, the Python enforcement pass returns the files it received unchanged. | Test (TC-2006) |
+| FR-156-AC-25 | For a document that declares no subsets, no transitions, no frame, no optional member that is not nullable, no member of a safe integer, float, boolean, UUID, date or date-time subject, and no union case, named type, sequence or map of a date subject, the Python enforcement pass returns the files it received unchanged. | Test (TC-2006) |
 | FR-156-AC-26 | The advisory of a member kind that a target does not enforce at admission sits at the first occurrence of that kind with no generated check, and names a callable check only when every unenforced occurrence of the kind has one. | Test (TC-2007) |
 | FR-156-AC-27 | No target generates a transition check for an abstract state machine, and no advisory names one. | Test (TC-2002) |
 | FR-156-AC-28 | A concrete state machine generates the transition check over the effective transitions it inherits from its abstract supertypes. | Test (TC-2003) |
@@ -147,6 +160,9 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-48 | A generated Rust consumer cannot write the state field directly or borrow it mutably through the accessor. Two valid receivers with the same source state attempt the same declared inherited edge with a true guard. The receiver whose proposed state satisfies its ordinary subset rule commits the change and a retry returns `TRANSITION_NOT_DECLARED` from the new state. The receiver whose proposed state violates its subset rule returns `SUBSET_VIOLATION` and retains its value. Separate undeclared-trigger, undeclared-target and false-guard probes return their respective refusals and retain the receiver's value. | Test (TC-2395) |
 | FR-156-AC-49 | A Rust fixture with all transition occurrences covered by checked mutation produces no transitions advisory and retains the guard advisory. Adding an unbound inheritor restores the transitions advisory for the shared transition. Among uncovered occurrences the advisory points to the first one with no generated check, including an abstract transition with no concrete receiver. It points to the first callable-only occurrence and names the helper if every uncovered occurrence has one, following FR-142-AC-8. On the fully bound fixture, TypeScript, JSON Schema and both Python profiles retain the transitions advisory. | Test (TC-2396) |
 | FR-156-AC-50 | A document with transitions and without a state-field binding retains its existing generated package bytes and transition advisory in every target. | Test (TC-2396) |
+| FR-156-AC-51 | In the pydantic and dataclass targets, a native `Date` or a declared `date` scalar that is the payload of a union case, a branch of an untagged union, a document root of its own or through aliases, or a value of a map that is a document root refuses the number `86400`, the text `86400`, a date-time and a day that does not exist, with the pydantic error `wire_malformed` for the value, as a member of a record does; a constructor refuses a number, bytes or a `Decimal` in its place and takes a `datetime.date`. An alias of such a union generates: where its own module writes the case or the branch that holds the day, the check is there too. | Test (TC-2699) |
+| FR-156-AC-52 | In the pydantic and dataclass targets, a value of a native `Date` or a declared `date` scalar outside a `min`, `max`, `exclusiveMin` or `exclusiveMax` bound that its type's chain or its member states is refused, compared as days, with the pydantic error `bound_violated`, in a member that is required, optional, nullable or repeated, in a document root, a sequence item, a map value and the payload of a union case, whether read from a document or given to a constructor. A document root that lists its values refuses a listed day outside its bounds with `restated_constraint_violated`. A sequence of days is held to its form and its bounds in a list, a tuple, a set, a frozen set, a deque and a view of a `dict`, and a record or a map in any mapping its model reads; a generator or another iterator in the place of a sequence of days is refused with `wire_malformed`, whatever it yields. Not held are a record that pydantic reads from the attributes of an object (`from_attributes`), an instance built or changed without validation, and a union read through an alias whose generated class does not state its cases (see the limits below). | Test (TC-2688) |
+| FR-156-AC-53 | In the pydantic and dataclass targets, a record and a union, tagged or untagged, that refer to each other generate, and a native `Date` that is a member of the record or a payload of the union is held to its form and its bounds at every depth, also when another union of the cycle has a case of the same name whose payload is no day. | Test (TC-2697) |
 
 ## Constraints
 
@@ -166,4 +182,14 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 cross-target verdict fixture.
 
 Limits of the generated targets: the Python targets do not enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library their models read rejects them; a semantic default is not applied by the readers of every target.
+
+Limits on a `Date` in the Python targets: a record that a caller has pydantic
+read from the attributes of an object (`from_attributes`), and an instance built
+or changed without validation (`model_construct`, assignment), are not checked.
+For an alias of an untagged union the producer writes only the branches that are
+records, and for an alias of an alias of any union, or of an untagged union with
+no record among its branches, a class with no member, whatever the payloads. Such
+a model refuses the text of a day, and the class with no member takes any object
+and drops its content unread. The union's own model and a direct alias of a
+tagged union read and check the value.
 

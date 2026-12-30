@@ -1528,6 +1528,11 @@ export const TYPE_VARIANTS = {
 			payloadType: "",
 		},
 		{
+			identity: "ix://agent-ix/semantic-core/KernelScalar/variant/Date",
+			name: "Date",
+			payloadType: "",
+		},
+		{
 			identity: "ix://agent-ix/semantic-core/KernelScalar/variant/Decimal",
 			name: "Decimal",
 			payloadType: "",

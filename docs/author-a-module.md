@@ -165,7 +165,7 @@ cat > sensors/schemas/Reading.json <<'JSON'
     "fields": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/FieldDecl.json" }
+      "items": { "$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/FieldDecl.json" }
     }
   },
   "required": ["fields"]
@@ -240,14 +240,14 @@ semantic-compiler inspect --ir station.ir.json
 `module-declarations` turns the object types of a module into a Semantic IR
 document and a map from each registered name to its generated type. The schemas
 of `sensors` refer to semantic-core, which is an npm package. This bundle goes with
-`@agent-ix/semantic-core` 0.4.6, which is made for the TypeSpec version in the
+`@agent-ix/semantic-core` 0.4.7, which is made for the TypeSpec version in the
 bundle. Its public download is pending the publication decision, so this address
 answers only after that version is published.
 
 ```sh semantic-core
-curl --fail --location --remote-name https://registry.npmjs.org/@agent-ix/semantic-core/-/semantic-core-0.4.6.tgz
+curl --fail --location --remote-name https://registry.npmjs.org/@agent-ix/semantic-core/-/semantic-core-0.4.7.tgz
 mkdir -p semantic-core
-tar -xzf semantic-core-0.4.6.tgz -C semantic-core --strip-components=1
+tar -xzf semantic-core-0.4.7.tgz -C semantic-core --strip-components=1
 ```
 
 Read the declarations from the module's JSON Schemas, or from its TypeSpec
