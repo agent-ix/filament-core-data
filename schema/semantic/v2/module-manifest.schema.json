@@ -38,7 +38,10 @@
 					"additionalProperties": false,
 					"properties": {
 						"owner": { "type": "string", "pattern": "\\S" },
-						"id": { "type": "string", "pattern": "\\S" },
+						"id": {
+							"type": "string",
+							"pattern": "\\S"
+						},
 						"version": { "$ref": "#/$defs/RecordVersion" }
 					}
 				}
@@ -331,6 +334,14 @@
 		"clause_sets": {
 			"type": "array",
 			"description": "Rights-aware clause-set files, resolved relative to the module root.",
+			"items": {
+				"type": "string",
+				"minLength": 1
+			}
+		},
+		"crosswalk_sets": {
+			"type": "array",
+			"description": "Crosswalk-set files, each a mapping between two clause sets (quire-rs FR-101), resolved relative to the module root.",
 			"items": {
 				"type": "string",
 				"minLength": 1
@@ -1346,6 +1357,24 @@
 					"type": "array",
 					"items": {
 						"$ref": "#/$defs/VocabularyRule"
+					}
+				},
+				"field_limits": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/FieldLimit"
+					}
+				},
+				"row_order": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RowOrder"
+					}
+				},
+				"link_agreement": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/LinkAgreement"
 					}
 				},
 				"flow_rules": {
@@ -2631,6 +2660,275 @@
 					"type": "string",
 					"pattern": "^[^\\s:]+$",
 					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			}
+		},
+		"FieldLimit": {
+			"type": "object",
+			"description": "An amount or a time that a record states is at most a limit (quire-rs FR-107).",
+			"required": ["name", "from", "field", "at_most", "check"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the judged documents.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"where": {
+					"$ref": "#/$defs/WhereSelector"
+				},
+				"field": {
+					"type": "string",
+					"pattern": "^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$",
+					"description": "The field held to the limit: `key` or `key.member`."
+				},
+				"link": {
+					"$ref": "#/$defs/RecordLink",
+					"description": "The hop to the limiting record. Without one it is the judged record."
+				},
+				"at_most": {
+					"$ref": "#/$defs/FieldLimitBound"
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			},
+			"if": {
+				"required": ["link"]
+			},
+			"then": {
+				"properties": {
+					"at_most": {
+						"type": "object",
+						"anyOf": [
+							{
+								"required": ["amount"]
+							},
+							{
+								"required": ["plus"]
+							}
+						]
+					}
+				}
+			}
+		},
+		"FieldLimitBound": {
+			"type": "object",
+			"description": "An amount on the limiting record, or a time on the judged record with an optional amount on the limiting record added to it.",
+			"additionalProperties": false,
+			"properties": {
+				"amount": {
+					"type": "string",
+					"pattern": "^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$",
+					"description": "`key` or `key.member`."
+				},
+				"time": {
+					"type": "string",
+					"pattern": "^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$",
+					"description": "`key` or `key.member`."
+				},
+				"plus": {
+					"type": "string",
+					"pattern": "^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$",
+					"description": "`key` or `key.member`."
+				},
+				"unit": {
+					"enum": ["minutes", "hours", "days"]
+				}
+			},
+			"oneOf": [
+				{
+					"required": ["amount"]
+				},
+				{
+					"required": ["time"]
+				}
+			],
+			"dependentRequired": {
+				"plus": ["time", "unit"],
+				"unit": ["time", "plus"]
+			}
+		},
+		"RecordLink": {
+			"type": "object",
+			"description": "One hop from a record to the records it links to.",
+			"required": ["edges", "direction", "to"],
+			"additionalProperties": false,
+			"properties": {
+				"edges": {
+					"$ref": "#/$defs/NameList"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				},
+				"to": {
+					"description": "Archetypes of the records reached.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				}
+			}
+		},
+		"RowOrder": {
+			"type": "object",
+			"description": "The order that a table states is held to the links between the records it lists (quire-rs FR-108).",
+			"required": [
+				"name",
+				"from",
+				"section",
+				"order_column",
+				"item_column",
+				"after",
+				"check"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the documents that hold the table.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"section": {
+					"description": "Heading, or any-of list of headings, the table lives under.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"order_column": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Column holding the order number."
+				},
+				"item_column": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Column naming the listed record."
+				},
+				"after": {
+					"$ref": "#/$defs/RecordLink",
+					"description": "From a listed record to each record that must come before it."
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			}
+		},
+		"LinkAgreement": {
+			"type": "object",
+			"description": "The records that a record links to concern the record that it concerns itself (quire-rs FR-109).",
+			"required": ["name", "from", "subject", "link", "check"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the judged documents.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"where": {
+					"$ref": "#/$defs/WhereSelector"
+				},
+				"subject": {
+					"$ref": "#/$defs/RecordLink",
+					"description": "From the judged record to the one record it concerns."
+				},
+				"link": {
+					"$ref": "#/$defs/RecordLink",
+					"description": "From the judged record to the records that must concern it too."
+				},
+				"reaches": {
+					"$ref": "#/$defs/RecordLink",
+					"description": "What a linked record concerns, through its own links."
+				},
+				"lists": {
+					"$ref": "#/$defs/ItemTable",
+					"description": "What a linked record concerns, as the rows of a table."
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			},
+			"oneOf": [
+				{
+					"required": ["reaches"]
+				},
+				{
+					"required": ["lists"]
+				}
+			]
+		},
+		"ItemTable": {
+			"type": "object",
+			"description": "A table whose rows name records.",
+			"required": ["section", "item_column"],
+			"additionalProperties": false,
+			"properties": {
+				"section": {
+					"description": "Heading, or any-of list of headings, the table lives under.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"item_column": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Column naming the listed record."
 				}
 			}
 		},

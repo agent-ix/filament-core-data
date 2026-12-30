@@ -47,6 +47,7 @@ types. They are reachable as `<module>.<Name>` and are excluded from
 - `Shape` — module_manifest_schema, semantic_ir_schema
 - `SourceLocus` — common_schema, mapping_schema
 - `Target` — common_schema, module_manifest_schema
+- `Unit` — module_manifest_schema, semantic_ir_schema
 
 ## Conditions this verdict depends on
 
