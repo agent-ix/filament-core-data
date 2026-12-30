@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use ix_trace_rs::implements;
 use quire_rs::semantic::{
     extract_semantic, RelationVocabulary, RequiredSections, SemanticContext, SemanticExtraction,
-    LOCATED_RELATIONSHIPS_TOKEN, RECORD_SECTIONS_TOKEN, RELATIONSHIPS_TOKEN,
+    FIELD_LINKS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN, RECORD_SECTIONS_TOKEN, RELATIONSHIPS_TOKEN,
 };
 
 use crate::bundle::{Bundle, Document, ObjectType};
@@ -65,7 +65,8 @@ pub(crate) fn context_for(
     let located_relationships = [RELATIONSHIPS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN]
         .iter()
         .all(|&token| mappings.iter().any(|mapping| mapping == token));
-    if located_relationships {
+    // The links of a field are read by the verbs its type allows.
+    if located_relationships || mappings.iter().any(|mapping| mapping == FIELD_LINKS_TOKEN) {
         context = context
             .with_object_type(&object_type.archetype.name)
             .with_relation_vocabulary(RelationVocabulary::from_registry(

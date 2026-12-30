@@ -484,13 +484,10 @@ mod tests {
         )
         .is_ok());
 
-        assert!(verify_release_draft(
-            &manifest,
-            &metadata,
-            "another-candidate",
-            directory.path()
-        )
-        .is_err());
+        assert!(
+            verify_release_draft(&manifest, &metadata, "another-candidate", directory.path())
+                .is_err()
+        );
 
         let mut unexpected_asset = metadata.clone();
         unexpected_asset.assets.push("unreviewed-file.tar".into());

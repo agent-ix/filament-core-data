@@ -20,6 +20,7 @@ Constructs it loses:
 - `description`
 - `map-additional`
 - `map-pattern`
+- `package-identity-hierarchy`
 - `string-format`
 - `union-discriminated`
 
@@ -37,5 +38,6 @@ Constructs it loses:
 - `description`
 - `map-additional`
 - `map-pattern`
+- `package-identity-hierarchy`
 - `string-format`
 - `union-discriminated`
