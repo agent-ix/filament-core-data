@@ -672,5 +672,248 @@
 		"set": "/traceability/link_agreement/1/lists/section",
 		"value": " ",
 		"refused_at": "/traceability/link_agreement/1"
+	},
+	{
+		"rule": "null exemption",
+		"set": "/traceability/required_relations/0/unless",
+		"value": null,
+		"refused_at": "/traceability/required_relations/0/unless"
+	},
+	{
+		"rule": "exemption without values",
+		"set": "/traceability/required_relations/0/unless",
+		"value": {
+			"field": "priority"
+		},
+		"refused_at": "/traceability/required_relations/0/unless"
+	},
+	{
+		"rule": "exemption with an empty list of values",
+		"set": "/traceability/required_relations/0/unless",
+		"value": {
+			"field": "priority",
+			"values": []
+		},
+		"refused_at": "/traceability/required_relations/0/unless/values"
+	},
+	{
+		"rule": "exemption with an undeclared member",
+		"set": "/traceability/required_relations/0/unless",
+		"value": {
+			"field": "priority",
+			"values": ["low"],
+			"none_of": ["high"]
+		},
+		"refused_at": "/traceability/required_relations/0/unless"
+	},
+	{
+		"rule": "agreement with no step",
+		"set": "/traceability/link_agreement/2/link",
+		"value": [],
+		"refused_at": "/traceability/link_agreement/2"
+	},
+	{
+		"rule": "agreement with three steps",
+		"set": "/traceability/link_agreement/2/link",
+		"value": [
+			{
+				"edges": ["verifies"],
+				"direction": "outgoing",
+				"to": "FR"
+			},
+			{
+				"edges": ["verifies"],
+				"direction": "outgoing",
+				"to": "FR"
+			},
+			{
+				"edges": ["verifies"],
+				"direction": "outgoing",
+				"to": "FR"
+			}
+		],
+		"refused_at": "/traceability/link_agreement/2"
+	},
+	{
+		"rule": "agreement with a null link",
+		"set": "/traceability/link_agreement/2/link",
+		"value": null,
+		"refused_at": "/traceability/link_agreement/2"
+	},
+	{
+		"rule": "step without a to",
+		"set": "/traceability/link_agreement/2/link",
+		"value": [
+			{
+				"edges": ["verifies"],
+				"direction": "outgoing"
+			}
+		],
+		"refused_at": "/traceability/link_agreement/2"
+	},
+	{
+		"rule": "step with an undeclared member",
+		"set": "/traceability/link_agreement/2/link",
+		"value": [
+			{
+				"edges": ["verifies"],
+				"direction": "outgoing",
+				"to": "FR",
+				"via": "US"
+			}
+		],
+		"refused_at": "/traceability/link_agreement/2"
+	},
+	{
+		"rule": "agreement with an unknown rule",
+		"set": "/traceability/link_agreement/2/rule",
+		"value": "other",
+		"refused_at": "/traceability/link_agreement/2/rule"
+	},
+	{
+		"rule": "agreement with a null rule",
+		"set": "/traceability/link_agreement/2/rule",
+		"value": null,
+		"refused_at": "/traceability/link_agreement/2/rule"
+	},
+	{
+		"rule": "row names without from",
+		"remove": "/traceability/row_names/0/from",
+		"refused_at": "/traceability/row_names/0"
+	},
+	{
+		"rule": "row names without rows",
+		"remove": "/traceability/row_names/0/rows",
+		"refused_at": "/traceability/row_names/0"
+	},
+	{
+		"rule": "row names without check",
+		"remove": "/traceability/row_names/0/check",
+		"refused_at": "/traceability/row_names/0"
+	},
+	{
+		"rule": "row names without a place",
+		"remove": "/traceability/row_names/0/named_in",
+		"refused_at": "/traceability/row_names/0"
+	},
+	{
+		"rule": "row names with an empty list of places",
+		"set": "/traceability/row_names/0/named_in",
+		"value": [],
+		"refused_at": "/traceability/row_names/0/named_in"
+	},
+	{
+		"rule": "row names with an undeclared member",
+		"set": "/traceability/row_names/0/where",
+		"value": {
+			"field": "status",
+			"values": ["approved"]
+		},
+		"refused_at": "/traceability/row_names/0"
+	},
+	{
+		"rule": "place without a section",
+		"set": "/traceability/row_names/0/named_in",
+		"value": [
+			{
+				"item_column": "After"
+			}
+		],
+		"refused_at": "/traceability/row_names/0/named_in/0"
+	},
+	{
+		"rule": "place with a blank section",
+		"set": "/traceability/row_names/0/named_in",
+		"value": [
+			{
+				"section": " "
+			}
+		],
+		"refused_at": "/traceability/row_names/0/named_in/0/section"
+	},
+	{
+		"rule": "place with a null column",
+		"set": "/traceability/row_names/0/named_in",
+		"value": [
+			{
+				"section": "Steps",
+				"item_column": null
+			}
+		],
+		"refused_at": "/traceability/row_names/0/named_in/0/item_column"
+	},
+	{
+		"rule": "place with a blank column",
+		"set": "/traceability/row_names/0/named_in",
+		"value": [
+			{
+				"section": "Steps",
+				"item_column": " "
+			}
+		],
+		"refused_at": "/traceability/row_names/0/named_in/0/item_column"
+	},
+	{
+		"rule": "place with an undeclared member",
+		"set": "/traceability/row_names/0/named_in",
+		"value": [
+			{
+				"section": "Steps",
+				"column": "After"
+			}
+		],
+		"refused_at": "/traceability/row_names/0/named_in/0"
+	},
+	{
+		"rule": "rows without a column",
+		"remove": "/traceability/row_names/0/rows/item_column",
+		"refused_at": "/traceability/row_names/0/rows"
+	},
+	{
+		"rule": "single owner without from",
+		"remove": "/traceability/single_owner/0/from",
+		"refused_at": "/traceability/single_owner/0"
+	},
+	{
+		"rule": "single owner without a link",
+		"remove": "/traceability/single_owner/0/link",
+		"refused_at": "/traceability/single_owner/0"
+	},
+	{
+		"rule": "single owner without lists",
+		"remove": "/traceability/single_owner/0/lists",
+		"refused_at": "/traceability/single_owner/0"
+	},
+	{
+		"rule": "single owner without check",
+		"remove": "/traceability/single_owner/0/check",
+		"refused_at": "/traceability/single_owner/0"
+	},
+	{
+		"rule": "single owner with a list of steps",
+		"set": "/traceability/single_owner/0/link",
+		"value": [
+			{
+				"edges": ["verifies"],
+				"direction": "outgoing",
+				"to": "FR"
+			}
+		],
+		"refused_at": "/traceability/single_owner/0/link"
+	},
+	{
+		"rule": "single owner with an undeclared member",
+		"set": "/traceability/single_owner/0/where",
+		"value": {
+			"field": "status",
+			"values": ["approved"]
+		},
+		"refused_at": "/traceability/single_owner/0"
+	},
+	{
+		"rule": "single owner with a blank section",
+		"set": "/traceability/single_owner/0/lists/section",
+		"value": " ",
+		"refused_at": "/traceability/single_owner/0/lists/section"
 	}
 ]

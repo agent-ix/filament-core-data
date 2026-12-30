@@ -1383,6 +1383,18 @@
 						"$ref": "#/$defs/LinkAgreement"
 					}
 				},
+				"row_names": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RowNames"
+					}
+				},
+				"single_owner": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/SingleOwner"
+					}
+				},
 				"flow_rules": {
 					"type": "array",
 					"items": {
@@ -2038,6 +2050,10 @@
 				"where": {
 					"$ref": "#/$defs/WhereSelector",
 					"description": "Narrows the obliged `from` documents (FR-149-AC-10; semantics in quire-rs FR-058)."
+				},
+				"unless": {
+					"$ref": "#/$defs/WhereSelector",
+					"description": "Exempts the `from` documents it selects; one without the field stays obliged."
 				},
 				"to_where": {
 					"$ref": "#/$defs/WhereSelector",
@@ -2859,7 +2875,7 @@
 		},
 		"LinkAgreement": {
 			"type": "object",
-			"description": "The records that a record links to concern the record that it concerns itself (quire-rs FR-109).",
+			"description": "The records that a record links to concern the record that it concerns itself, or must not (quire-rs FR-109).",
 			"required": ["name", "from", "subject", "link", "check"],
 			"additionalProperties": false,
 			"properties": {
@@ -2884,11 +2900,23 @@
 				},
 				"subject": {
 					"$ref": "#/$defs/RecordLink",
-					"description": "From the judged record to the one record it concerns."
+					"description": "From the judged record to the one record it concerns; to one or more with `rule: different`."
 				},
 				"link": {
-					"$ref": "#/$defs/RecordLink",
-					"description": "From the judged record to the records that must concern it too."
+					"description": "From the judged record to the records compared with it: one hop, or a list of one or two.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/RecordLink"
+						},
+						{
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 2,
+							"items": {
+								"$ref": "#/$defs/RecordLink"
+							}
+						}
+					]
 				},
 				"reaches": {
 					"$ref": "#/$defs/RecordLink",
@@ -2897,6 +2925,10 @@
 				"lists": {
 					"$ref": "#/$defs/ItemTable",
 					"description": "What a linked record concerns, as the rows of a table."
+				},
+				"rule": {
+					"enum": ["same", "different"],
+					"description": "Whether the linked records must concern the subject (`same`, the default) or must not."
 				},
 				"check": {
 					"type": "string",
@@ -2915,7 +2947,7 @@
 		},
 		"ItemTable": {
 			"type": "object",
-			"description": "A table whose rows name records.",
+			"description": "A table whose rows name records or values.",
 			"required": ["section", "item_column"],
 			"additionalProperties": false,
 			"properties": {
@@ -2934,7 +2966,110 @@
 				"item_column": {
 					"type": "string",
 					"pattern": "\\S",
-					"description": "Column naming the listed record."
+					"description": "Column holding the names."
+				}
+			}
+		},
+		"RowNames": {
+			"type": "object",
+			"description": "Names used in a document are rows of a table in the same document (quire-rs FR-110).",
+			"required": ["name", "from", "rows", "named_in", "check"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the judged documents.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"rows": {
+					"$ref": "#/$defs/ItemTable",
+					"description": "The table whose rows are named."
+				},
+				"named_in": {
+					"type": "array",
+					"description": "The places that name one of those rows.",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/NamePlace"
+					}
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			}
+		},
+		"NamePlace": {
+			"type": "object",
+			"description": "A place in a document that names a row.",
+			"required": ["section"],
+			"additionalProperties": false,
+			"properties": {
+				"section": {
+					"description": "Heading, or any-of list of headings, the place lives under.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"item_column": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Column whose cells each hold one name. Without it the text of the section is the name."
+				}
+			}
+		},
+		"SingleOwner": {
+			"type": "object",
+			"description": "A value that the linked records of one document list is listed under no other document (quire-rs FR-111).",
+			"required": ["name", "from", "link", "lists", "check"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the owners.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"link": {
+					"$ref": "#/$defs/RecordLink",
+					"description": "From an owner to the records that list its values."
+				},
+				"lists": {
+					"$ref": "#/$defs/ItemTable",
+					"description": "The table of a linked record that lists the values."
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
 				}
 			}
 		},
