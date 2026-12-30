@@ -32,7 +32,12 @@ class NormalizedCanonicalization(BaseModel):
 
 
 class PackageIdentity(RootModel[str]):
-    root: Annotated[str, Field(pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$')]
+    root: Annotated[
+        str,
+        Field(
+            pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$'
+        ),
+    ]
 
 
 class RepresentationFormat(Enum):

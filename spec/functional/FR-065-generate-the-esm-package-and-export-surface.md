@@ -68,7 +68,8 @@ type without acquiring the rest and no framework enters the dependency closure.
 - The generated `package.json` SHALL declare no `dependencies` member.
 - The generated `package.json` SHALL declare no `peerDependencies` member.
 - The generated `package.json` SHALL declare no `optionalDependencies` member.
-- `renderPackage` SHALL derive the generated package name from the IR document's `package.identity` by replacing the single `/` separator with `__` and prefixing the result with `@agent-ix/semantic-`, so that the identity is recoverable from the name by one stated inverse.
+- `renderPackage` SHALL preserve the existing two-component package name exactly as `@agent-ix/semantic-<owner>__<name>`, including literal underscores. For hierarchical identities, it SHALL encode the UTF-8 bytes of the complete identity as lowercase hexadecimal under the distinct `@agent-ix-hierarchical/semantic-` scope. Decoding that suffix SHALL recover the identity; the separate scope SHALL prevent collisions with every legacy two-component package name.
+- If the resulting npm package name exceeds npm's 214-character limit, `renderPackage` SHALL refuse with a typed package-name-too-long error.
 - This requirement SHALL NOT publish the generated package to any registry; publication remains blocked pending a separate owner decision.
 
 ### The export surface
@@ -148,7 +149,7 @@ that decision requires.
 | FR-065-AC-1 | Generating the fixture package emits exactly the seven declared files — `package.json`, `index.ts`, `types.ts`, `validators.ts`, `errors.ts`, `identity.ts`, and `LICENSE` — and no other path. | Integration |
 | FR-065-AC-2 | The generated `package.json` declares `type`, `sideEffects`, `license`, `version`, and `exports` with the declared values, and parsing it yields no `dependencies`, `peerDependencies`, or `optionalDependencies` member. | Unit |
 | FR-065-AC-3 | Every `exports` entry lists `types` before `default`, asserted over the parsed key order rather than the source text. | Unit |
-| FR-065-AC-4 | The generated package name round-trips: applying the stated inverse to the emitted name reproduces the IR document's `package.identity`. | Property |
+| FR-065-AC-4 | A hierarchical package identity maps to the distinct `@agent-ix-hierarchical` scope and decoding its lowercase-hex suffix reproduces the full identity; legacy two-component identities retain their exact pre-existing `@agent-ix/semantic-<owner>__<name>` spelling. | Property |
 | FR-065-AC-5 | `index.ts` contains no `export *` form, and the set of names it re-exports equals the union of the public names of the four generated source modules — `types.ts`, `validators.ts`, `errors.ts`, and `identity.ts`. | Unit |
 | FR-065-AC-6 | Every `import` specifier in every generated module begins with `./` or `../`, over every fixture model. | Static |
 | FR-065-AC-7 | No generated module names `react`, `react-dom`, `@tauri-apps/api`, `typeorm`, `prisma`, `sequelize`, `sqlalchemy`, `express`, `axios`, `node-fetch`, or any package in the seven prohibited categories. | Static |

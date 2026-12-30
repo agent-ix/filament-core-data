@@ -139,15 +139,15 @@ class Semantic(BaseModel):
         ),
     ] = None
     import_types: Annotated[
-        dict[str, ImportTypesAdditionalProperty] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$')], ImportTypesAdditionalProperty] | None,
         Field(
-            description='Optional sibling of imports: for an imported package (<org>/<repo>), the names of the types of that package this module uses.'
+            description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
         ),
     ] = None
     imports: Annotated[
-        dict[str, ImportsAdditionalProperty] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$')], ImportsAdditionalProperty] | None,
         Field(
-            description='Imported semantic packages (<org>/<repo>) at exact versions.'
+            description='Imported semantic packages (<owner>/<name/path>) at exact versions.'
         ),
     ] = None
     legacy_forms: Annotated[
@@ -163,8 +163,8 @@ class Semantic(BaseModel):
     package: Annotated[
         str,
         Field(
-            description='IR packageIdentity (<org>/<repo>), never a URL or ix:// identity.',
-            pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$',
+            description='IR packageIdentity (<owner>/<name/path>), never a URL or ix:// identity.',
+            pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$',
         ),
     ]
     sweep_report: Annotated[
