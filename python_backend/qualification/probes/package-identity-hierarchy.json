@@ -1,0 +1,25 @@
+{
+	"$comment": "Issue #23, FR-077. The generated reader keeps the v2 hierarchical package identity pattern.",
+	"id": "package-identity-hierarchy",
+	"construct": "hierarchical package identity",
+	"note": "The owner and every name path segment use the package identity grammar.",
+	"detector": {
+		"kind": "regex",
+		"pattern": "\\*\\(/\\[a-z0-9\\]"
+	},
+	"schema": {
+		"$defs": {
+			"PackageIdentity": {
+				"type": "string",
+				"pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+			}
+		}
+	},
+	"expected": {
+		"pydantic_v2_basemodel": true,
+		"pydantic_v2_dataclass": true,
+		"stdlib_dataclass": false,
+		"typed_dict": false,
+		"msgspec_struct": true
+	}
+}

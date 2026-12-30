@@ -824,7 +824,7 @@ describe("lint_rules", () => {
 	});
 });
 
-describe("plain_language_profiles and clause_sets", () => {
+describe("plain_language_profiles, clause_sets and crosswalk_sets", () => {
 	const profile = {
 		version: "1",
 		sentence_word_limit: 25,
@@ -832,7 +832,7 @@ describe("plain_language_profiles and clause_sets", () => {
 	};
 
 	/// Trace: FR-149-AC-9
-	it("accepts a profile and a clause-set path list", () => {
+	it("accepts a profile and the path lists", () => {
 		accepts({
 			plain_language_profiles: {
 				std: {
@@ -843,11 +843,12 @@ describe("plain_language_profiles and clause_sets", () => {
 				},
 			},
 			clause_sets: ["clauses/widget.json"],
+			crosswalk_sets: ["crosswalks/widget-to-gear.json"],
 		});
 	});
 
 	/// Trace: FR-149-AC-9
-	it("refuses an undeclared profile member, a zero limit and a non-list clause_sets", () => {
+	it("refuses an undeclared profile member, a zero limit and a malformed path list", () => {
 		rejects(
 			{ plain_language_profiles: { std: { ...profile, extra: 1 } } },
 			"/plain_language_profiles/std",
@@ -862,7 +863,11 @@ describe("plain_language_profiles and clause_sets", () => {
 			"/plain_language_profiles/std/sentence_word_limit",
 			"minimum",
 		);
-		rejects({ clause_sets: "clauses/widget.json" }, "/clause_sets", "type");
+		for (const key of ["clause_sets", "crosswalk_sets"]) {
+			rejects({ [key]: "sets/widget.json" }, `/${key}`, "type");
+			rejects({ [key]: [1] }, `/${key}/0`, "type");
+			rejects({ [key]: [""] }, `/${key}/0`, "minLength");
+		}
 	});
 });
 

@@ -29,7 +29,8 @@ class NormalizedCanonicalization(Struct):
 
 
 type PackageIdentity = Annotated[
-    str, Meta(pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$')
+    str,
+    Meta(pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$'),
 ]
 
 

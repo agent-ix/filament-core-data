@@ -539,11 +539,14 @@ construct it cannot represent as a record.
 
 ## Packages and canonical documents
 
-A package identity is opaque `owner/name`, independent of registry URL or
-checkout path. Imports name compatible versions and required exports or
-capabilities. Exports refer to stable semantic identities; profiles select
-public exports, targets, mappings, options, and compatibility posture without
-mutating definitions.
+A package identity is opaque `owner/name/path`, independent of registry URL or
+checkout path. The owner and every name-path segment start with a lowercase
+ASCII letter or digit and contain only lowercase ASCII letters, digits, `.`,
+`_`, or `-`; the name path has one or more nonempty segments. The existing
+`owner/name` form remains valid. Imports name compatible versions and required
+exports or capabilities. Exports refer to stable semantic identities; profiles
+select public exports, targets, mappings, options, and compatibility posture
+without mutating definitions.
 
 Resolution binds the complete dependency graph to exact versions, source
 identities, and dependencies. Package cycles are rejected with every locus.
