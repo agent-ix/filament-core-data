@@ -20,7 +20,7 @@ jobs:
       - uses: ./.github/actions/provision-node-test-inputs
         with:
           npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
-      - run: rc=0; sudo apt-get install -y gdb && ulimit -c unlimited && sudo sysctl -w kernel.core_pattern=/tmp/core.%p && poetry run python -X faulthandler -m pytest -q || rc=$?; for c in /tmp/core.*; do gdb -batch -ex 'bt 40' -ex 'info sharedlibrary' $(poetry run python -c 'import sys;print(sys.executable)') $c; done; exit $rc
+      - run: rc=0; sudo apt-get update -q && sudo apt-get install -y gdb && ulimit -c unlimited && sudo sysctl -w kernel.core_pattern=/tmp/core.%p && poetry run python -X faulthandler -m pytest -q || rc=$?; for c in /tmp/core.*; do gdb -batch -ex 'bt 40' -ex 'info sharedlibrary' $(poetry run python -c 'import sys;print(sys.executable)') $c; done; exit $rc
         shell: bash
         env:
           NODE_OPTIONS: --max-old-space-size=8192
