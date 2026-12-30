@@ -179,6 +179,8 @@ active test cases for those criteria.
 | TC-144 | Unknown manifest keys fail while namespaced extension keys preserve | Unit | P0 | FR-021-AC-4 |
 | TC-145 | Dynamic and static consumption share one resolved identity graph | Analysis | P0 | FR-021-AC-5 |
 | TC-146 | Shared package contract excludes Quoin registry transport and install policy | Static | P0 | FR-021-AC-6 |
+| TC-2685 | The schema and Rust semantic-IR reader accept the existing owner/name package identity and hierarchical owner/name/path identities with valid lowercase segments. | Unit | P0 | FR-021-AC-8 |
+| TC-2686 | The schema and Rust semantic-IR reader refuse empty, uppercase, trailing, doubled, and invalid-character package identity segments. | Unit | P0 | FR-021-AC-8 |
 | TC-147 | Exports, targets, mappings, and profile options validate independently | Unit | P0 | FR-022-AC-1 |
 | TC-148 | Every transformation kind has distinct required fields and semantics | Static | P0 | FR-022-AC-2 |
 | TC-149 | Lossy output requires profile permission and complete omission identities | Unit | P0 | FR-022-AC-3 |

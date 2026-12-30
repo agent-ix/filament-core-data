@@ -191,6 +191,7 @@ fn is_package_revision(text: &str) -> bool {
             && (text.len() == 1 || !text.starts_with('0')))
 }
 
+#[implements("FR-021-AC-8")]
 fn is_package_identity(text: &str) -> bool {
     let (owner, name) = match text.split_once('/') {
         Some(parts) => parts,
@@ -202,7 +203,7 @@ fn is_package_identity(text: &str) -> bool {
                 c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-')
             })
     };
-    segment_ok(owner) && segment_ok(name)
+    segment_ok(owner) && name.split('/').all(segment_ok)
 }
 
 /// `^[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*$` — the namespaced-name
@@ -699,7 +700,7 @@ fn construct_kind<'a>(kind: &'a Json, at: &str, f: &mut Findings) -> Option<(&'a
         kind.get("module"),
         &child(at, "module"),
         is_package_identity,
-        "a construct kind's module is a package identity <owner>/<name>",
+        "a construct kind's module is a package identity <owner>/<name/path>",
         f,
     );
     expect_shape(
@@ -1413,7 +1414,7 @@ fn ir_package(package: &Json, at: &str, f: &mut Findings) {
         package.get("identity"),
         &child(at, "identity"),
         is_package_identity,
-        "a package identity is <owner>/<name>",
+        "a package identity is <owner>/<name/path>",
         f,
     );
     expect_shape(
@@ -3405,7 +3406,7 @@ fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
                 package.get("identity"),
                 &child(&package_at, "identity"),
                 is_package_identity,
-                "a package identity is <owner>/<name>",
+                "a package identity is <owner>/<name/path>",
                 f,
             );
             expect_shape(
@@ -3480,7 +3481,7 @@ fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
                     import.get("packageIdentity"),
                     &child(&import_at, "packageIdentity"),
                     is_package_identity,
-                    "a package identity is <owner>/<name>",
+                    "a package identity is <owner>/<name/path>",
                     f,
                 );
                 expect_string(
@@ -3601,7 +3602,7 @@ fn package_graph(graph: &Json, at: &str, f: &mut Findings) {
         graph.get("rootPackage"),
         &child(at, "rootPackage"),
         is_package_identity,
-        "a package identity is <owner>/<name>",
+        "a package identity is <owner>/<name/path>",
         f,
     );
     if let Some(packages) = graph.get("packages") {
@@ -3633,7 +3634,7 @@ fn package_graph(graph: &Json, at: &str, f: &mut Findings) {
                     package.get("identity"),
                     &child(&package_at, "identity"),
                     is_package_identity,
-                    "a package identity is <owner>/<name>",
+                    "a package identity is <owner>/<name/path>",
                     f,
                 );
                 expect_shape(
@@ -4260,8 +4261,57 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
 mod tests {
     use ix_trace_rs::trace;
 
-    use super::{is_clause_language, transformation_schema, Findings};
+    use super::{Findings, is_clause_language, is_package_identity, transformation_schema};
     use crate::json::parse;
+
+    const PACKAGE_IDENTITY_PATTERN: &str =
+        "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$";
+    const COMMON_V1: &str = include_str!("../../../schema/semantic/v1/common.schema.json");
+    const COMMON_V2: &str = include_str!("../../../schema/semantic/v2/common.schema.json");
+    const MODULE_MANIFEST_V1: &str =
+        include_str!("../../../schema/semantic/v1/module-manifest.schema.json");
+    const MODULE_MANIFEST_V2: &str =
+        include_str!("../../../schema/semantic/v2/module-manifest.schema.json");
+
+    /// A package identity keeps the existing owner/name shape and permits a
+    /// hierarchy below the owner, with each segment using the same grammar.
+    #[test]
+    #[trace("TC-2685", "FR-021-AC-8")]
+    fn package_identity_accepts_single_and_hierarchical_names() {
+        for schema in [COMMON_V1, COMMON_V2, MODULE_MANIFEST_V1, MODULE_MANIFEST_V2] {
+            assert!(schema.contains(PACKAGE_IDENTITY_PATTERN));
+        }
+        for identity in [
+            "agent-ix/semantic-core",
+            "example/qsl-5114/hanoi",
+            "a.b_c-2/2.name/path_part/end-3",
+        ] {
+            assert!(is_package_identity(identity), "{identity}");
+        }
+    }
+
+    /// Every package name path segment is required and follows the lowercase
+    /// package segment grammar.
+    #[test]
+    #[trace("TC-2686", "FR-021-AC-8")]
+    fn package_identity_refuses_malformed_segments() {
+        for schema in [COMMON_V1, COMMON_V2, MODULE_MANIFEST_V1, MODULE_MANIFEST_V2] {
+            assert!(schema.contains(PACKAGE_IDENTITY_PATTERN));
+        }
+        for identity in [
+            "agent-ix/semantic-core/",
+            "agent-ix//semantic-core",
+            "agent-ix/semantic//core",
+            "agent-ix/Semantic-core",
+            "Agent-ix/semantic-core",
+            "agent-ix/semantic core",
+            "agent-ix/semantic/core/",
+            "agent-ix",
+            "/semantic-core",
+        ] {
+            assert!(!is_package_identity(identity), "{identity}");
+        }
+    }
 
     /// Trace: FR-028-AC-5
     #[test]
