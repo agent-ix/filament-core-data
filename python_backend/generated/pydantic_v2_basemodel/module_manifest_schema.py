@@ -644,7 +644,7 @@ class Section1(RootModel[str]):
         str,
         Field(
             description='Heading, or any-of list of headings, the table lives under.',
-            min_length=1,
+            pattern='\\S',
         ),
     ]
 
@@ -973,7 +973,45 @@ class Section4(RootModel[str]):
         str,
         Field(
             description='Heading, or any-of list of headings, the table lives under.',
-            min_length=1,
+            pattern='\\S',
+        ),
+    ]
+
+
+class RowOrder(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    after: Annotated[
+        RecordLink,
+        Field(
+            description='From a listed record to each record that must come before it.'
+        ),
+    ]
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[
+        From7 | NameList,
+        Field(
+            alias='from', description='Archetypes of the documents that hold the table.'
+        ),
+    ]
+    item_column: Annotated[
+        str, Field(description='Column naming the listed record.', pattern='\\S')
+    ]
+    name: Annotated[str, Field(pattern='\\S')]
+    order_column: Annotated[
+        str, Field(description='Column holding the order number.', pattern='\\S')
+    ]
+    section: Annotated[
+        Section4 | NameList,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under.'
         ),
     ]
 
@@ -1588,7 +1626,7 @@ class ItemTable(BaseModel):
         str, Field(description='Column naming the listed record.', pattern='\\S')
     ]
     section: Annotated[
-        Section1 | SectionList,
+        Section1 | NameList,
         Field(
             description='Heading, or any-of list of headings, the table lives under.'
         ),
@@ -1689,44 +1727,6 @@ class PathPolicy(BaseModel):
     ]
     id: Annotated[str, Field(min_length=1)]
     version: Annotated[str, Field(min_length=1)]
-
-
-class RowOrder(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    after: Annotated[
-        RecordLink,
-        Field(
-            description='From a listed record to each record that must come before it.'
-        ),
-    ]
-    check: Annotated[
-        str,
-        Field(
-            description='The <check> half of a `trace:<check>` severity key.',
-            pattern='^[^\\s:]+$',
-        ),
-    ]
-    from_: Annotated[
-        From7 | NameList,
-        Field(
-            alias='from', description='Archetypes of the documents that hold the table.'
-        ),
-    ]
-    item_column: Annotated[
-        str, Field(description='Column naming the listed record.', pattern='\\S')
-    ]
-    name: Annotated[str, Field(pattern='\\S')]
-    order_column: Annotated[
-        str, Field(description='Column holding the order number.', pattern='\\S')
-    ]
-    section: Annotated[
-        Section4 | SectionList,
-        Field(
-            description='Heading, or any-of list of headings, the table lives under.'
-        ),
-    ]
 
 
 class WhereSelector(BaseModel):

@@ -2821,10 +2821,10 @@
 					"oneOf": [
 						{
 							"type": "string",
-							"minLength": 1
+							"pattern": "\\S"
 						},
 						{
-							"$ref": "#/$defs/SectionList"
+							"$ref": "#/$defs/NameList"
 						}
 					]
 				},
@@ -2916,10 +2916,10 @@
 					"oneOf": [
 						{
 							"type": "string",
-							"minLength": 1
+							"pattern": "\\S"
 						},
 						{
-							"$ref": "#/$defs/SectionList"
+							"$ref": "#/$defs/NameList"
 						}
 					]
 				},

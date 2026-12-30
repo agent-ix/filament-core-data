@@ -587,7 +587,7 @@ type Section1 = Annotated[
     str,
     Meta(
         description='Heading, or any-of list of headings, the table lives under.',
-        min_length=1,
+        pattern='\\S',
     ),
 ]
 
@@ -898,9 +898,39 @@ type Section4 = Annotated[
     str,
     Meta(
         description='Heading, or any-of list of headings, the table lives under.',
-        min_length=1,
+        pattern='\\S',
     ),
 ]
+
+
+class RowOrder(Struct):
+    after: Annotated[
+        RecordLink,
+        Meta(
+            description='From a listed record to each record that must come before it.'
+        ),
+    ]
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[From7 | NameList, Meta(description='Archetypes of the documents that hold the table.')] = field(
+        name='from'
+    )
+    item_column: Annotated[
+        str, Meta(description='Column naming the listed record.', pattern='\\S')
+    ]
+    name: Annotated[str, Meta(pattern='\\S')]
+    order_column: Annotated[
+        str, Meta(description='Column holding the order number.', pattern='\\S')
+    ]
+    section: Annotated[
+        Section4 | NameList,
+        Meta(description='Heading, or any-of list of headings, the table lives under.'),
+    ]
 
 
 type SectionListItem = Annotated[str, Meta(min_length=1)]
@@ -1493,7 +1523,7 @@ class ItemTable(Struct):
         str, Meta(description='Column naming the listed record.', pattern='\\S')
     ]
     section: Annotated[
-        Section1 | SectionList,
+        Section1 | NameList,
         Meta(description='Heading, or any-of list of headings, the table lives under.'),
     ]
 
@@ -1594,36 +1624,6 @@ class PathPolicy(Struct):
     ]
     id: Annotated[str, Meta(min_length=1)]
     version: Annotated[str, Meta(min_length=1)]
-
-
-class RowOrder(Struct):
-    after: Annotated[
-        RecordLink,
-        Meta(
-            description='From a listed record to each record that must come before it.'
-        ),
-    ]
-    check: Annotated[
-        str,
-        Meta(
-            description='The <check> half of a `trace:<check>` severity key.',
-            pattern='^[^\\s:]+$',
-        ),
-    ]
-    from_: Annotated[From7 | NameList, Meta(description='Archetypes of the documents that hold the table.')] = field(
-        name='from'
-    )
-    item_column: Annotated[
-        str, Meta(description='Column naming the listed record.', pattern='\\S')
-    ]
-    name: Annotated[str, Meta(pattern='\\S')]
-    order_column: Annotated[
-        str, Meta(description='Column holding the order number.', pattern='\\S')
-    ]
-    section: Annotated[
-        Section4 | SectionList,
-        Meta(description='Heading, or any-of list of headings, the table lives under.'),
-    ]
 
 
 class WhereSelector(Struct):

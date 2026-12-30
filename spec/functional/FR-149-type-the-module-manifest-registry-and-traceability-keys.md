@@ -7,6 +7,14 @@ relationships:
     type: "implements"
   - target: "ix://agent-ix/filament-core-data/FR-142"
     type: "references"
+  - target: "ix://agent-ix/quire-rs/FR-101"
+    type: "depends_on"
+  - target: "ix://agent-ix/quire-rs/FR-107"
+    type: "depends_on"
+  - target: "ix://agent-ix/quire-rs/FR-108"
+    type: "depends_on"
+  - target: "ix://agent-ix/quire-rs/FR-109"
+    type: "depends_on"
 ---
 # FR-149: Type the module manifest's artifact data schema, registry and traceability keys
 
@@ -94,7 +102,8 @@ test and of the place of a fact by hand and declares no list for them.
   - A `field_limits` entry SHALL declare `field` and `at_most`, and MAY declare `where` and a record link `link`. A field SHALL be `key` or `key.member` with no blank part. `at_most` SHALL be exactly `amount`, exactly `time`, or exactly `time`, `plus` and `unit` (`minutes`, `hours` or `days`). An entry with a `link` SHALL NOT have a `time` alone.
   - A `row_order` entry SHALL be exactly `name`, `from`, `section`, `order_column`, `item_column`, the record link `after` and `check`.
   - A `link_agreement` entry SHALL declare the record links `subject` and `link` and exactly one of `reaches`, a record link, and `lists`, exactly a `section` and an `item_column`. It MAY declare `where`.
-  - That `order_column` and `item_column` differ, and that `reaches` and `subject` share an archetype, are checked by the loader.
+  - A `section` SHALL be one non-blank heading or a non-empty list of them, as `from` is for names.
+  - JSON Schema cannot express that `order_column` and `item_column` differ, that `reaches` and `subject` share an archetype, or which verbs and archetypes the module declares. The module loader checks these.
 - A `flow_rules` entry SHALL declare `name`, a non-empty `subject`, a non-empty `match`, `check` and `rationale`, and MAY declare `unless_any` and `remediations`. A condition in `match` or `unless_any` SHALL declare `field`, exactly one of `path` (at most two steps) and `any_path` (a non-empty list of such paths), and exactly one of `any_of` (a non-empty list), `absent: true` and `present: true`. A step SHALL declare `edge`, `direction` and a non-empty `to`, and MAY declare `require`, a non-empty list of endpoint tests.
 - An endpoint test SHALL be a non-blank `field` and exactly one of `none_of` (a non-empty list of non-blank strings) and `in_effect: true` (quire-rs FR-105). That no two `none_of` values are equal after trimming and ASCII case folding is checked by the module loader.
 - A `remediations` entry SHALL declare `name`, `description` and exactly one of `adds` (`edge`, `direction`, `from`, `field`, `value`), `sets` (`field`, `value`) and `removes` (`edge`, `direction`).
@@ -133,7 +142,7 @@ The scalar-or-list `section` is one named definition (`SectionList` for the list
 | FR-149-AC-16 | A locator `assert` with `key_product` and an artifact type with `allowed_links` as a list or as a map are accepted; a `key_product` with no `keys`, a source missing `section` or `column` and an `allowed_links` that is a string are refused. | Test (TC-2654) |
 | FR-149-AC-17 | A manifest with `evidence_kinds` and a type with `provides` that names a field, a field with values and a link is accepted. A kind without `description` or `facts`, with an empty `facts`, a blank text or an extra member, a provided kind without facts, and a place that is a list, has a `field` without `is`, an empty `is`, or both `field` and `link` are refused. | Test (TC-2650, TC-2651) |
 | FR-149-AC-18 | `to_require` on a required relation and `require` on a flow step are accepted; an empty list, a test without `field`, with neither or both of `none_of` and `in_effect`, an empty `none_of` and `in_effect: false` are refused. | Test (TC-2650, TC-2651) |
-| FR-149-AC-19 | `field_limits` entries with an amount, a time and a time with an added amount, a `row_order` entry and `link_agreement` entries with `reaches` and with `lists` are accepted. A field with a blank or a third part, a `link` or `where` that is null, a record link without `edges` or `to` or with another direction, an `at_most` of another form, a `link` beside a `time` alone, a missing section, column, `after`, `subject` or `check`, and neither or both of `reaches` and `lists` are refused. | Test (TC-2650, TC-2651) |
+| FR-149-AC-19 | `field_limits` entries with an amount, a time and a time with an added amount, a `row_order` entry and `link_agreement` entries with `reaches` and with `lists` are accepted. A field with a blank or a third part, a `link` or `where` that is null, a record link without `edges` or `to` or with another direction, an `at_most` of another form, a `link` beside a `time` alone, a missing or blank section, a missing column, `after`, `subject`, `link` or `check`, a member that the entry does not declare, and neither or both of `reaches` and `lists` are refused. | Test (TC-2650, TC-2651) |
 
 ## Dependencies
 

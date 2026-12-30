@@ -595,5 +595,82 @@
 		"set": "/traceability/link_agreement/1/lists/order_column",
 		"value": "Step",
 		"refused_at": "/traceability/link_agreement/1"
+	},
+	{
+		"rule": "limit with an undeclared member",
+		"set": "/traceability/field_limits/0/at_most/of",
+		"value": "budget",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "record link with an undeclared member",
+		"set": "/traceability/field_limits/0/link/via",
+		"value": "US",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "link without a to",
+		"remove": "/traceability/field_limits/0/link/to",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "link without a direction",
+		"remove": "/traceability/field_limits/0/link/direction",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "field limit without check",
+		"remove": "/traceability/field_limits/0/check",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "row order with an undeclared member",
+		"set": "/traceability/row_order/0/where",
+		"value": { "field": "status", "values": ["approved"] },
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order without order_column",
+		"remove": "/traceability/row_order/0/order_column",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order without item_column",
+		"remove": "/traceability/row_order/0/item_column",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order with a blank section",
+		"set": "/traceability/row_order/0/section",
+		"value": " ",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order with a blank section in its list",
+		"set": "/traceability/row_order/0/section",
+		"value": ["Order", " "],
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "agreement with an undeclared member",
+		"set": "/traceability/link_agreement/0/section",
+		"value": "Stories",
+		"refused_at": "/traceability/link_agreement/0"
+	},
+	{
+		"rule": "agreement without check",
+		"remove": "/traceability/link_agreement/0/check",
+		"refused_at": "/traceability/link_agreement/0"
+	},
+	{
+		"rule": "agreement without a link",
+		"remove": "/traceability/link_agreement/0/link",
+		"refused_at": "/traceability/link_agreement/0"
+	},
+	{
+		"rule": "item table with a blank section",
+		"set": "/traceability/link_agreement/1/lists/section",
+		"value": " ",
+		"refused_at": "/traceability/link_agreement/1"
 	}
 ]
