@@ -20321,6 +20321,25 @@
 			}
 		},
 		{
+			"id": "dated-day-of-seconds",
+			"type": "Dated",
+			"value": {
+				"on": 86400
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "A JSON number is no day, not even a whole number of days in seconds.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"csharp": "reject",
+				"c99": "reject"
+			}
+		},
+		{
 			"id": "dated-optional-refused",
 			"type": "Dated",
 			"value": {

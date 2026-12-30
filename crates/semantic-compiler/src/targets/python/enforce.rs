@@ -1265,6 +1265,15 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
     }
     if mode == Mode::Wire {
         for line in [
+            "    if kind == 'date' and isinstance(item, (int, float)):",
+            "        raise _SemanticCustomError(",
+        ] {
+            lines.push((line).to_owned());
+        }
+        lines.push(format!("            {},", string(WIRE_REFUSED)));
+        lines.push(("            name + ' is a JSON number, not a date',").to_owned());
+        lines.push(("        )").to_owned());
+        for line in [
             "    if kind in ('uuid', 'date', 'datetime'):",
             "        if isinstance(item, str) and not spelled(kind, item):",
             "            raise _SemanticCustomError(",
