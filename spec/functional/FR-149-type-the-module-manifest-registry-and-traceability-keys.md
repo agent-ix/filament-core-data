@@ -118,7 +118,7 @@ test and of the place of a fact by hand and declares no list for them.
 - A `lint_rules` entry SHALL be the quire-rs `LintRule`: an object with `type` of `table_column_values`, `section_body_pattern` or `forbidden_section`, a non-empty `id` and `section`, and optional `archetypes`, `message` and `severity` (`warning` or `error`). A `table_column_values` rule SHALL declare `column` and `allowed`, and its optional `annotation_pattern` SHALL be a string. A `section_body_pattern` rule SHALL declare a string `pattern`. A `pattern` that is not a string SHALL be refused on every rule type.
 - `plain_language_profiles` SHALL be a map from profile id to `{version, sentence_word_limit, max_heading_level_step}` with optional `document_types`, `known_acronyms` and `ignored_uppercase_terms`, refusing any other member; `clause_sets` and `crosswalk_sets` (quire-rs FR-101) SHALL each be a list of non-empty strings.
 
-The scalar-or-list `section` is one named definition (`SectionList` for the list form). The `oneOf` of a string and that list stays at each use, because the Python generation inspection classifies a root-level `oneOf` definition as degraded.
+The scalar-or-list `section` has a named definition for its list form: `NameList` in `row_order` and in `lists` of `link_agreement`, which refuses a blank heading, and `SectionList` in the older entries, which does not. The `oneOf` of a string and that list stays at each use, because the Python generation inspection classifies a root-level `oneOf` definition as degraded.
 
 ## Acceptance Criteria
 
