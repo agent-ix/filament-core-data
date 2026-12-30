@@ -52,8 +52,7 @@ impl Options {
             .0
             .remove(flag)
             .ok_or_else(|| Failure::Usage(format!("{flag} is required")))?;
-        std::path::absolute(value)
-            .map_err(|error| Failure::Usage(format!("{flag}: {error}")))
+        std::path::absolute(value).map_err(|error| Failure::Usage(format!("{flag}: {error}")))
     }
 
     #[implements("FR-191-AC-11")]

@@ -74,7 +74,7 @@ use agent_ix_semantic_ir::vocabulary::{
 use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
-    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, PopulationDecl,
+    AvailabilityState, Constraint, DecimalPolicy, FieldLinkDecl, Multiplicity, PopulationDecl,
     Presence as AuthoredPresence, SemanticExtraction, SemanticSeverity,
 };
 use serde::{Deserialize, Serialize};
@@ -104,7 +104,9 @@ const MODULE_PREFIX: &str = "spec-objects-";
 pub const IDENTITY_FIELD_EXTENSION: &str = "ix://agent-ix/semantic-core/ext/identity-field";
 /// The field extension FR-093 carries `TypeRef.decimal` as.
 pub const DECIMAL_POLICY_EXTENSION: &str = "ix://agent-ix/semantic-core/ext/decimal-policy";
-/// The version of both field extensions.
+/// The field extension FR-093 carries the links of a field as.
+pub const FIELD_LINKS_EXTENSION: &str = "ix://agent-ix/semantic-core/ext/field-links";
+/// The version of every field extension.
 pub const FIELD_EXTENSION_VERSION: &str = "1.0.0";
 
 // ---------------------------------------------------------------------------
@@ -903,10 +905,10 @@ pub fn lower_record(
                 continue;
             }
         };
-        let authored_presence = field_features
+        let feature = field_features
             .iter()
-            .find(|feature| feature.field == decl.name)
-            .and_then(|feature| feature.presence);
+            .find(|feature| feature.field == decl.name);
+        let authored_presence = feature.and_then(|feature| feature.presence);
         let mut field = lower_field(
             decl,
             authored_presence,
@@ -916,6 +918,9 @@ pub fn lower_record(
             ctx,
             &mut sink,
         )?;
+        if let Some(links) = feature.and_then(|feature| feature.links.as_deref()) {
+            field.extensions.push(field_links_extension(links));
+        }
         if decl.constraints.as_deref().is_some_and(|c| !c.is_empty()) {
             let kind = resolved.and_then(ResolvedKind::of);
             let mut constraints = Vec::new();
@@ -999,6 +1004,22 @@ pub fn lower_record(
         },
         aliases,
     )
+}
+
+/// The links of one field, by verb in column order, each with the identities
+/// its cell names in cell order.
+#[implements("FR-093-AC-15")]
+fn field_links_extension(links: &[FieldLinkDecl]) -> Extension {
+    let links: Vec<Value> = links
+        .iter()
+        .map(|link| serde_json::json!({ "verb": link.verb, "targets": link.targets }))
+        .collect();
+    Extension {
+        identity: FIELD_LINKS_EXTENSION.to_string(),
+        version: FIELD_EXTENSION_VERSION.to_string(),
+        required: false,
+        payload: serde_json::json!({ "links": links }),
+    }
 }
 
 /// Lower one `FieldDecl` at `locus` to an IR `field` (FR-093 "The fields",
@@ -1527,7 +1548,8 @@ pub fn lower_bundle(
         }
     }
     own.extend(bind_state_fields(&mut pending, &mut lowered_to_nothing));
-    let refusals = assign_owners(&mut pending, lowered_to_nothing);
+    let of_the_bundle = format!("ix://{}/", package.package());
+    let refusals = assign_owners(&mut pending, lowered_to_nothing, &of_the_bundle);
     let mut constructs: BTreeMap<ConstructKind, Construct> = BTreeMap::new();
     for construct in pending.iter().filter_map(|item| item.construct.as_ref()) {
         constructs

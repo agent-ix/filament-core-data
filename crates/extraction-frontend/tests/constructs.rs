@@ -21,7 +21,9 @@ use common::{
     workspace_dir,
 };
 use ix_trace_rs::trace;
-use quire_rs::semantic::{AvailabilityState, KindAvailability, TransitionDecl};
+use quire_rs::semantic::{
+    AvailabilityState, FieldFeatureDecl, FieldLinkDecl, KindAvailability, TransitionDecl,
+};
 use serde_json::{json, Value};
 
 const PREFIX: &str = "ix://agent-ix/orders/";
@@ -2136,7 +2138,7 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
                     "| sku | String | 1 | pattern: /^[A-Z0-9-]+$/ | required | quantity |",
                 )
             }),
-            "it declares Presence, Subsets or Redefines cells, which no member of the construct lowers",
+            "it declares Presence, Subsets, Redefines or link cells, which no member of the construct lowers",
         ),
         (
             "SM_001",
@@ -2209,6 +2211,34 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
         &guard,
         "SM_001",
         "its guard `nope` names no clause of the artifact",
+    );
+
+    // The links of a field that is not lifted reach no member (PLAT-3330).
+    let linked = lower_mutated(|e| {
+        let model = e
+            .artifacts
+            .get_mut("EN_001")
+            .and_then(|artifact| artifact.extraction.model.as_mut())
+            .expect("EN_001 carries a model");
+        let span = model.values.as_ref().expect("values")[0]
+            .source_span
+            .clone();
+        model.field_features = Some(vec![FieldFeatureDecl {
+            field: "value".to_string(),
+            presence: None,
+            subsets: None,
+            redefines: None,
+            links: Some(vec![FieldLinkDecl {
+                verb: "carries".to_string(),
+                targets: vec!["ix://fixture/business/VO_001".to_string()],
+            }]),
+            source_span: span,
+        }]);
+    });
+    assert_refused(
+        &linked,
+        "EN_001",
+        "it declares Presence, Subsets, Redefines or link cells, which no member of the construct lowers",
     );
 
     // The engine refuses a repeated reference itself, so the frontend's own
