@@ -1851,15 +1851,20 @@ mod adjacent_constraint_tests {
         ] {
             assert_projection(kind, keyword, operands.clone(), operands);
         }
-        assert_projection(
-            "EnumValuesConstraint",
-            "enumValues",
-            json!({"values": [
-                {"kind": "string", "value": "active"},
-                {"kind": "number", "value": 3},
-                {"kind": "boolean", "value": false},
-            ]}),
-            json!({"values": ["active", 3, false]}),
-        );
+        for (kind, keyword) in [
+            ("EnumValuesConstraint", "enumValues"),
+            ("NotEnumValuesConstraint", "notEnumValues"),
+        ] {
+            assert_projection(
+                kind,
+                keyword,
+                json!({"values": [
+                    {"kind": "string", "value": "active"},
+                    {"kind": "number", "value": 3},
+                    {"kind": "boolean", "value": false},
+                ]}),
+                json!({"values": ["active", 3, false]}),
+            );
+        }
     }
 }
