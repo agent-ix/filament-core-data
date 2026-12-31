@@ -69,7 +69,9 @@ fn reader_refusal(manifest: &Value) -> Option<String> {
     "FR-149-AC-12",
     "FR-149-AC-17",
     "FR-149-AC-18",
-    "FR-149-AC-19"
+    "FR-149-AC-19",
+    "FR-149-AC-20",
+    "FR-149-AC-21"
 )]
 fn tc_2650_a_manifest_with_every_key_is_accepted_and_loaded_whole() {
     let manifest: Value = serde_json::from_str(EVERY_KEY).unwrap();
@@ -118,7 +120,9 @@ fn broken(manifest: &Value, change: &Value) -> Value {
     "FR-149-AC-13",
     "FR-149-AC-17",
     "FR-149-AC-18",
-    "FR-149-AC-19"
+    "FR-149-AC-19",
+    "FR-149-AC-20",
+    "FR-149-AC-21"
 )]
 fn tc_2651_each_broken_rule_is_refused_by_the_schema_and_by_the_reader() {
     let manifest: Value = serde_json::from_str(EVERY_KEY).unwrap();
@@ -264,6 +268,9 @@ fn reader_keys() -> BTreeMap<&'static str, BTreeSet<String>> {
         ("RowOrder", keys_of::<model::RowOrder>(probe())),
         ("LinkAgreement", keys_of::<model::LinkAgreement>(probe())),
         ("ItemTable", keys_of::<model::ItemTable>(probe())),
+        ("RowNames", keys_of::<model::RowNames>(probe())),
+        ("NamePlace", keys_of::<model::NamePlace>(probe())),
+        ("SingleOwner", keys_of::<model::SingleOwner>(probe())),
         ("FlowRule", keys_of::<model::FlowRule>(probe())),
         ("FlowCondition", keys_of::<model::FlowCondition>(probe())),
         ("FlowStep", keys_of::<model::FlowStep>(probe())),

@@ -291,6 +291,7 @@ fn tc_1291_both_halves_reference_the_same_kernel_scalars() {
             type_refs,
             [
                 "ix://filament/native/Boolean",
+                "ix://filament/native/Date",
                 "ix://filament/native/Integer",
                 "ix://filament/native/String",
                 "ix://filament/native/Timestamp"

@@ -56,7 +56,7 @@
 						"source": {
 							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
 							"path": "types/main.tsp",
-							"startLine": 29,
+							"startLine": 31,
 							"startColumn": 3
 						}
 					},
@@ -103,6 +103,29 @@
 							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
 							"path": "types/main.tsp",
 							"startLine": 27,
+							"startColumn": 3
+						}
+					},
+					"extensions": []
+				},
+				{
+					"identity": "ix://agent-ix/records-and-scalars/Note/dueOn",
+					"name": "dueOn",
+					"typeRef": "ix://filament/native/Date",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 29,
 							"startColumn": 3
 						}
 					},

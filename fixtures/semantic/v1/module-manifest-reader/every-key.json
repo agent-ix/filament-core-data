@@ -378,6 +378,7 @@
 				"check": "orphan-fr",
 				"exclude": ["drafts/**"],
 				"where": { "field": "status", "values": ["approved"] },
+				"unless": { "field": "priority", "values": ["low"] },
 				"to_where": { "field": "status", "values": ["approved"] },
 				"to_require": [
 					{ "field": "status", "none_of": ["draft"] },
@@ -387,6 +388,16 @@
 					{ "verb": "depends_on", "direction": "incoming", "other": ["NFR"] }
 				],
 				"record_keys": ["priority"]
+			},
+			{
+				"name": "every-story-approved",
+				"from": "FR",
+				"edges": ["implements"],
+				"to": ["StR"],
+				"to_where": { "field": "status", "values": ["approved"] },
+				"every": true,
+				"direction": "outgoing",
+				"check": "unapproved-story"
 			}
 		],
 		"acyclic_edges": ["depends_on"],
@@ -521,6 +532,51 @@
 				"link": { "edges": ["verifies"], "direction": "outgoing", "to": "FR" },
 				"lists": { "section": "Stories", "item_column": "Story" },
 				"check": "story-not-listed"
+			},
+			{
+				"name": "another-story",
+				"from": "TC",
+				"subject": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": "US"
+				},
+				"link": [
+					{ "edges": ["verifies"], "direction": "outgoing", "to": "FR" },
+					{ "edges": ["verifies"], "direction": "incoming", "to": "TC" }
+				],
+				"reaches": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": "US"
+				},
+				"rule": "different",
+				"check": "story-shared"
+			}
+		],
+		"row_names": [
+			{
+				"name": "step-names",
+				"from": "US",
+				"rows": { "section": "Steps", "item_column": "Step" },
+				"named_in": [
+					{ "section": ["Steps", "Order"], "item_column": "After" },
+					{ "section": "Last Step" }
+				],
+				"check": "unknown-step"
+			}
+		],
+		"single_owner": [
+			{
+				"name": "one-story",
+				"from": ["US"],
+				"link": {
+					"edges": ["implements"],
+					"direction": "incoming",
+					"to": ["FR"]
+				},
+				"lists": { "section": "Terms", "item_column": "Term" },
+				"check": "term-shared"
 			}
 		],
 		"flow_rules": [
